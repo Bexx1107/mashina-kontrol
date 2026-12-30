@@ -28,6 +28,12 @@
   --text-main:         #F4F1EA;
   --text-muted:        #8A8F98;
 
+  /* Semantic Ink & Interaction Tokens */
+  --accent-on:         #FFFFFF; /* Text/icon colour on solid accent fills */
+  --accent-hover:      #E51837; /* Hover lift for accent fills */
+  --shadow-hard:       #000000; /* Hard mechanical drop shadow */
+  --touch-min:         44px;    /* Minimum finger-friendly hit target */
+
   /* Typography */
   --font-display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body:    "Sarabun", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -35,8 +41,8 @@
 
   /* Geometry & Mechanical Shadows */
   --border-hard:  2px solid var(--mashina-line);
-  --shadow-tile:  0 3px 0 #000000, 0 6px 12px rgba(0,0,0,0.5);
-  --shadow-press: inset 0 2px 4px #000000;
+  --shadow-tile:  0 3px 0 var(--shadow-hard), 0 6px 12px rgba(0,0,0,0.5);
+  --shadow-press: inset 0 2px 4px var(--shadow-hard);
   --radius-crisp: 3px;
 }
 
@@ -56,7 +62,10 @@
   --mashina-amber:     #B36B00;
   --text-main:         #141312;
   --text-muted:        #4A453C;
-  --shadow-tile:       0 2px 0 #B0A898, 0 4px 8px rgba(0,0,0,0.08);
+  --accent-on:         #FFFFFF;
+  --accent-hover:      #E51837;
+  --shadow-hard:       #B0A898;
+  --shadow-tile:       0 2px 0 var(--shadow-hard), 0 4px 8px rgba(0,0,0,0.08);
   --shadow-press:      inset 0 2px 4px rgba(0,0,0,0.18);
 }
 
@@ -75,6 +84,8 @@
   --mashina-red-glow:  rgba(255, 184, 0, 0.4);
   --text-main:         #FFC933;
   --text-muted:        #D4A62C;
+  --accent-on:         #090804;
+  --accent-hover:      #FFC933;
 }
 
 /* Theme 4: 1990s Japanese Retro Console */
@@ -93,7 +104,10 @@
   --mashina-amber:     #A85A00;
   --text-main:         #2D3436;
   --text-muted:        #4A4E50;
-  --shadow-tile:       0 3px 0 #7A766A;
+  --accent-on:         #FFFFFF;
+  --accent-hover:      #7D6FF0;
+  --shadow-hard:       #7A766A;
+  --shadow-tile:       0 3px 0 var(--shadow-hard);
 }
 
 /* Theme 5: Machina Stealth Cyber */
@@ -111,6 +125,33 @@
   --mashina-red-glow:  rgba(0, 240, 255, 0.45);
   --text-main:         #E0F7FA;
   --text-muted:        #789BB0;
+  --accent-on:         #05080A;
+  --accent-hover:      #4DF6FF;
+}
+
+/* Theme 6: Graphite Mono (Dark Monochrome Machined Finish) */
+[data-theme="graphite"], body.theme-graphite {
+  --bg-app:            #0A0A0A;
+  --bg-panel:          #121212;
+  --mashina-surface:   #171717;
+  --mashina-tile:      #1C1C1C;
+  --mashina-tile-press:#0D0D0D;
+  --mashina-line:      #2E2E2E;
+  --mashina-line-light:#494949;
+  --mashina-steel:     #6B6B6B;
+  --mashina-metal:     #A3A3A3;
+  --mashina-red:       #F2F2F2; /* Signal White replaces crimson */
+  --mashina-red-glow:  rgba(255, 255, 255, 0.18);
+  --mashina-cyan:      #FFFFFF;
+  --mashina-emerald:   #D4D4D4;
+  --mashina-amber:     #BDBDBD;
+  --text-main:         #EDEDED;
+  --text-muted:        #9A9A9A;
+  --accent-on:         #0A0A0A;
+  --accent-hover:      #FFFFFF;
+  --shadow-hard:       #000000;
+  --shadow-tile:       0 3px 0 var(--shadow-hard), 0 6px 12px rgba(0,0,0,0.65);
+  --shadow-press:      inset 0 2px 4px var(--shadow-hard);
 }
 
 /* Base Reset */
@@ -316,7 +357,7 @@ header.machina-header {
 .action-btn.active-tool {
   border-color: var(--mashina-red);
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 /* Main Deck Work Area */
@@ -497,7 +538,7 @@ main.deck-stage {
 
 .ios-tip-close:hover,
 .ios-tip-close:active {
-  color: #fff;
+  color: var(--text-main);
 }
 
 /* Hub PIN Edit Button */
@@ -671,7 +712,7 @@ main.deck-stage {
 
 .hub-btn-action:active {
   background: var(--mashina-red);
-  color: #FFF;
+  color: var(--accent-on);
 }
 
 /* Controller Wireframe Visualizer */
@@ -716,8 +757,8 @@ main.deck-stage {
 
 .hub-wf-btn.active-press {
   background: var(--mashina-red) !important;
-  color: #FFFFFF !important;
-  border-color: #FF5252 !important;
+  color: var(--accent-on) !important;
+  border-color: var(--mashina-red) !important;
   box-shadow: 0 0 8px var(--mashina-red-glow) !important;
   transform: translateY(1px);
 }
@@ -906,7 +947,7 @@ main.deck-stage {
 
 .hub-hud-pad-btn:hover {
   border-color: var(--mashina-red);
-  color: #FFF;
+  color: var(--text-main);
 }
 
 /* Hub Diagnostics Footer */
@@ -966,7 +1007,7 @@ main.deck-stage {
   font-size: 11px;
   font-weight: 700;
   padding: 5px 16px;
-  box-shadow: 0 2px 0 #000000;
+  box-shadow: 0 2px 0 var(--shadow-hard);
   border-radius: var(--radius-crisp);
   cursor: pointer;
   touch-action: none;
@@ -979,7 +1020,7 @@ main.deck-stage {
   box-shadow: none;
   background: var(--mashina-red);
   border-color: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .center-meta-buttons {
@@ -997,7 +1038,7 @@ main.deck-stage {
   font-weight: 700;
   padding: 4px 8px;
   text-transform: uppercase;
-  box-shadow: 0 2px 0 #000000;
+  box-shadow: 0 2px 0 var(--shadow-hard);
   border-radius: var(--radius-crisp);
   cursor: pointer;
 }
@@ -1027,7 +1068,7 @@ main.deck-stage {
 
 .home-badge-btn:active, .home-badge-btn.pressed {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 /* Controller Sub-Layout Switcher Bar */
@@ -1054,7 +1095,7 @@ main.deck-stage {
 
 .layout-opt.active {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
   font-weight: 700;
 }
 
@@ -1159,7 +1200,7 @@ main.deck-stage {
 
 .ps-touchpad-btn:active, .ps-touchpad-btn.pressed {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
   border-color: var(--mashina-red);
   transform: translateY(2px);
   box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
@@ -1190,7 +1231,7 @@ main.deck-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 0 #000000;
+  box-shadow: 0 2px 0 var(--shadow-hard);
   touch-action: none;
   cursor: pointer;
   width: 100%;
@@ -1231,7 +1272,7 @@ main.deck-stage {
 
 .dpad-btn:active, .dpad-btn.pressed {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
   box-shadow: none;
   transform: translateY(1px);
 }
@@ -1296,7 +1337,7 @@ main.deck-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 0 #000000;
+  box-shadow: 0 2px 0 var(--shadow-hard);
   touch-action: none;
   cursor: pointer;
   transition: transform 0.04s ease;
@@ -1312,7 +1353,7 @@ main.deck-stage {
   transform: translateY(2px);
   box-shadow: none;
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 /* ============================================================
@@ -1568,7 +1609,7 @@ main.deck-stage {
   transform: translateY(2px);
   box-shadow: var(--shadow-press);
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .numpad-container {
@@ -1598,7 +1639,7 @@ main.deck-stage {
   transform: translateY(2px);
   box-shadow: var(--shadow-press);
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .num-key.enter-key {
@@ -1714,9 +1755,9 @@ main.deck-stage {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #141824;
-  border: 1px solid #2B3A67;
-  color: #82B1FF;
+  background: var(--mashina-tile);
+  border: 1px solid var(--mashina-line);
+  color: var(--mashina-cyan);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
@@ -1727,8 +1768,9 @@ main.deck-stage {
 }
 
 .prompter-toggle-btn:active, .prompter-toggle-btn.active {
-  background: #2B3A67;
-  color: #FFFFFF;
+  background: var(--mashina-red);
+  border-color: var(--mashina-red);
+  color: var(--accent-on);
 }
 
 .presentation-stage-hero {
@@ -1749,7 +1791,7 @@ main.deck-stage {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 0 #000000;
+  box-shadow: 0 4px 0 var(--shadow-hard);
   cursor: pointer;
   touch-action: none;
   position: relative;
@@ -1769,7 +1811,7 @@ main.deck-stage {
   transform: translateY(3px);
   box-shadow: var(--shadow-press);
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .pres-aux-controls {
@@ -1864,7 +1906,7 @@ main.deck-stage {
 
 .prompter-ctrl-btn:active {
   background: var(--mashina-red);
-  color: #FFF;
+  color: var(--accent-on);
 }
 
 .prompter-speed-label {
@@ -1889,7 +1931,7 @@ main.deck-stage {
   font-family: var(--font-body);
   font-size: 20px;
   line-height: 1.6;
-  color: #FFFFFF;
+  color: #F5F5F5;
   font-weight: 600;
   scroll-behavior: smooth;
   user-select: text;
@@ -1959,7 +2001,7 @@ main.deck-stage {
 .kb-send-btn {
   background: var(--mashina-red);
   border: none;
-  color: #FFFFFF;
+  color: var(--accent-on);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -1995,7 +2037,7 @@ main.deck-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 0 #000000;
+  box-shadow: 0 2px 0 var(--shadow-hard);
   cursor: pointer;
   border-radius: var(--radius-crisp);
   touch-action: none;
@@ -2005,14 +2047,14 @@ main.deck-stage {
   transform: translateY(1px);
   box-shadow: none;
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .kb-key.key-wide { flex: 1.5; font-size: 10px; }
 .kb-key.key-space { flex: 4; }
 .kb-key.key-mod.active-mod {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 /* Drag & Scale Layout Customizer Toolbar */
@@ -2079,7 +2121,7 @@ main.deck-stage {
 
 .edit-tool-btn:active {
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .scale-indicator {
@@ -2118,7 +2160,7 @@ main.deck-stage {
 .edit-tool-action.done {
   background: var(--mashina-red);
   border-color: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
 }
 
 .edit-tool-action:active {
@@ -2232,7 +2274,7 @@ body.edit-mode-active .customizer-selected {
 .modal-card {
   background: var(--bg-panel);
   border: 3px solid var(--mashina-red);
-  box-shadow: 8px 8px 0 #000000;
+  box-shadow: 8px 8px 0 var(--shadow-hard);
   padding: 20px;
   max-width: 460px;
   width: 92%;
@@ -2350,6 +2392,12 @@ body.edit-mode-active .customizer-selected {
   background: #0B1015;
   color: #00F0FF;
   border-color: #1C2A38;
+}
+
+.theme-opt-btn[data-theme="graphite"] {
+  background: #121212;
+  color: #EDEDED;
+  border-color: #2E2E2E;
 }
 
 .theme-opt-btn.active {
@@ -2730,7 +2778,7 @@ body.edit-mode-active .customizer-selected {
 
   .kb-util-btn:active {
     background: var(--mashina-red);
-    color: #FFFFFF;
+    color: var(--accent-on);
   }
 
   .keyboard-rows-container {
@@ -2758,7 +2806,7 @@ body.edit-mode-active .customizer-selected {
     font-weight: 700;
     padding: 0 1px;
     border-radius: var(--radius-crisp);
-    box-shadow: 0 2px 0 #000000;
+    box-shadow: 0 2px 0 var(--shadow-hard);
   }
 
   .kb-key.key-wide {
@@ -2975,7 +3023,7 @@ body.edit-mode-active .customizer-selected {
 }
 
 .lobby-swatch.active {
-  border-color: #FFFFFF;
+  border-color: var(--text-main);
   box-shadow: 0 0 10px var(--swatch-color);
   transform: scale(1.2);
 }
@@ -2996,7 +3044,7 @@ body.edit-mode-active .customizer-selected {
   width: 100%;
   padding: 12px 0;
   background: var(--mashina-red);
-  color: #FFFFFF;
+  color: var(--accent-on);
   border: none;
   font-family: var(--font-display);
   font-size: 13px;
@@ -3005,17 +3053,17 @@ body.edit-mode-active .customizer-selected {
   text-transform: uppercase;
   border-radius: var(--radius-crisp);
   cursor: pointer;
-  box-shadow: 0 3px 0 #000000;
+  box-shadow: 0 3px 0 var(--shadow-hard);
   transition: background 0.15s ease, transform 0.05s ease;
 }
 
 .lobby-join-btn:hover:not(:disabled) {
-  background: #E51837;
+  background: var(--accent-hover);
 }
 
 .lobby-join-btn:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #000000;
+  box-shadow: 0 1px 0 var(--shadow-hard);
 }
 
 .lobby-join-btn:disabled {

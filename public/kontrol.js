@@ -1148,10 +1148,24 @@
   }
 
   // ─── Brutalist Theme Engine ─────────────────────────────────────────
+  // Browser/OEM chrome colour per palette (matches each theme's --bg-app)
+  const THEME_CHROME_COLORS = {
+    charcoal: '#0B0A09',
+    paper: '#EFECE4',
+    amber: '#090804',
+    retro: '#B8B4A8',
+    stealth: '#05080A',
+    graphite: '#0A0A0A',
+  };
+
   function setTheme(theme) {
     state.currentTheme = theme;
     localStorage.setItem('mashina_kontrol_theme', theme);
     el.html.setAttribute('data-theme', theme);
+    const chromeMeta = document.querySelector('meta[name="theme-color"]');
+    if (chromeMeta && THEME_CHROME_COLORS[theme]) {
+      chromeMeta.setAttribute('content', THEME_CHROME_COLORS[theme]);
+    }
     el.themeBtns.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === theme);
     });
