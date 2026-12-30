@@ -280,6 +280,7 @@ header.machina-header {
   font-size: 10px;
   font-weight: 600;
   padding: 4px 8px;
+  min-height: 32px;
   cursor: pointer;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -288,6 +289,7 @@ header.machina-header {
   align-items: center;
   gap: 4px;
   border-radius: var(--radius-crisp);
+  touch-action: manipulation;
 }
 
 .mode-btn.active {
@@ -345,6 +347,8 @@ header.machina-header {
   border: 1px solid var(--mashina-line);
   color: var(--text-main);
   padding: 3px 6px;
+  min-width: 32px;
+  min-height: 32px;
   font-size: 11px;
   font-family: var(--font-mono);
   cursor: pointer;
@@ -352,6 +356,7 @@ header.machina-header {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-crisp);
+  touch-action: manipulation;
 }
 
 .action-btn.active-tool {
@@ -420,6 +425,60 @@ main.deck-stage {
   #btn-qr-modal,
   #client-slot-badge {
     display: none !important;
+  }
+
+  /* Finger-sized hit targets — WCAG 2.5.8 / Apple HIG 44px minimum */
+  .action-btn,
+  .mode-btn,
+  .theme-opt-btn,
+  .prompter-ctrl-btn,
+  .prompter-toggle-btn,
+  .hub-pin-edit-btn,
+  .hub-wf-btn,
+  .hub-btn-action,
+  .trackpad-toggle-btn,
+  .meta-pill-btn,
+  .layout-opt,
+  .pres-aux-btn,
+  .kb-util-btn,
+  .kb-send-btn,
+  .edit-tool-action,
+  .lobby-join-btn,
+  .player-slot-badge,
+  .orientation-banner .orient-dismiss,
+  .ios-tip-close {
+    min-height: var(--touch-min);
+    touch-action: manipulation;
+  }
+
+  .action-btn,
+  .edit-tool-btn,
+  .ios-tip-close,
+  .orientation-banner .orient-dismiss {
+    min-width: var(--touch-min);
+  }
+
+  .action-btn#btn-fullscreen {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+
+  .action-btn#btn-fullscreen svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .edit-tool-btn {
+    width: var(--touch-min);
+    height: var(--touch-min);
+    font-size: 16px;
+  }
+
+  .lobby-swatch {
+    width: var(--touch-min);
+    height: var(--touch-min);
   }
 }
 
@@ -2304,6 +2363,20 @@ body.edit-mode-active .customizer-selected {
   color: var(--mashina-metal);
   font-size: 16px;
   cursor: pointer;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-crisp);
+  touch-action: manipulation;
+  transition: color 0.1s ease, background 0.1s ease;
+}
+
+.modal-close-btn:hover,
+.modal-close-btn:active {
+  color: var(--text-main);
+  background: var(--mashina-surface);
 }
 
 .form-group {
@@ -2472,7 +2545,7 @@ body.edit-mode-active .customizer-selected {
 /* Landscape on Mobile Phones (e.g. iPhone Mini / SE with viewport height <= 450px) */
 @media (max-height: 450px) and (orientation: landscape) {
   header.machina-header {
-    height: calc(36px + env(safe-area-inset-top, 0px)) !important;
+    height: calc(42px + env(safe-area-inset-top, 0px)) !important;
     padding-top: max(env(safe-area-inset-top, 0px), 3px) !important;
     padding-bottom: 3px !important;
     padding-left: max(env(safe-area-inset-left, 0px), 14px) !important;
@@ -2486,6 +2559,8 @@ body.edit-mode-active .customizer-selected {
 
   .mode-btn {
     padding: 4px 6px;
+    min-height: 36px;
+    min-width: 36px;
   }
 
   .brand-sub {
@@ -2496,11 +2571,16 @@ body.edit-mode-active .customizer-selected {
     font-size: 11px;
   }
 
+  .action-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
   .action-btn#btn-fullscreen {
-    min-width: 32px;
-    min-height: 32px;
-    width: 32px;
-    height: 32px;
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -2525,10 +2605,17 @@ body.edit-mode-active .customizer-selected {
     margin-top: 2px;
   }
 
+  .header-telemetry {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
   .mode-btn {
     flex: 1;
     justify-content: center;
     padding: 6px 4px;
+    min-height: var(--touch-min);
     font-size: 10px;
     gap: 3px;
   }
@@ -2560,6 +2647,7 @@ body.edit-mode-active .customizer-selected {
 
   .hw-bumper, .hw-trigger {
     padding: 6px 12px;
+    min-height: var(--touch-min);
     font-size: 10px;
   }
 
@@ -2578,17 +2666,20 @@ body.edit-mode-active .customizer-selected {
   .layout-opt {
     font-size: 8px;
     padding: 2px 4px;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
   }
 
   .meta-pill-btn {
     font-size: 8px;
     padding: 2px 6px;
+    min-height: var(--touch-min);
   }
 
   .home-badge-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 11px;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    font-size: 13px;
   }
 
   .deck-gamepad.active {
@@ -2724,6 +2815,7 @@ body.edit-mode-active .customizer-selected {
 
   .pres-aux-btn {
     padding: 6px 2px;
+    min-height: var(--touch-min);
     font-size: 8px;
   }
 
@@ -2738,7 +2830,7 @@ body.edit-mode-active .customizer-selected {
   }
 
   .keyboard-live-input-bar {
-    height: 42px;
+    height: 48px;
     flex-shrink: 0;
     gap: 6px;
   }
@@ -2751,6 +2843,8 @@ body.edit-mode-active .customizer-selected {
   .kb-send-btn {
     font-size: 11px;
     padding: 0 12px;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
   }
 
   .kb-mobile-utility-bar {
@@ -2770,10 +2864,12 @@ body.edit-mode-active .customizer-selected {
     font-size: 9px;
     font-weight: 700;
     padding: 6px 1px;
+    min-height: var(--touch-min);
     border-radius: var(--radius-crisp);
     cursor: pointer;
     text-transform: uppercase;
     text-align: center;
+    touch-action: manipulation;
   }
 
   .kb-util-btn:active {
@@ -2794,9 +2890,9 @@ body.edit-mode-active .customizer-selected {
     display: flex;
     gap: 3px;
     width: 100%;
-    height: 42px;
-    min-height: 40px;
-    max-height: 46px;
+    height: 46px;
+    min-height: var(--touch-min);
+    max-height: 48px;
     flex: none;
   }
 
