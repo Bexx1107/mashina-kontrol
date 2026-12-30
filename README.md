@@ -171,6 +171,33 @@ Mashina Kontrol includes 5 built-in machined themes tailored for OLED battery sa
 
 ---
 
+## 🛡️ Input Validation & Tests
+
+Every control message that reaches the daemon passes through the shared helpers in [`server/validation.js`](server/validation.js) before anything is sent to the OS input engine. The helpers are pure, dependency-free and never throw — each returns `{ ok, value, error }` where `error` carries a stable `code` (`INVALID_KEY`, `EMPTY_TEXT`, `UNSAFE_COMMAND`, `SHELL_DISABLED`, …).
+
+| Validator | Used by | What it enforces |
+| --- | --- | --- |
+| `validateMacroPayload` | `MACRO_EXEC` | `KEY`, `TEXT` or `SHELL` action, normalized payload, `allowShell` gate |
+| `validateKeySpec` / `normalizeKeySpec` | `KEY`, `BTN_DOWN`, `BTN_UP`, `BTN_TAP` | Single printable characters, named keys (`BTN_A`, `F13`) and modifier chords (`LCONTROL+LSHIFT+M`, max 5 tokens) |
+| `validateTextPayload` | `TYPE_TEXT`, `MACRO_EXEC(TEXT)` | Non-empty string, ≤ 4096 chars, no control characters (tab/newline/CR allowed) |
+| `validateShellCommand` | `MACRO_EXEC(SHELL)` | Single command ≤ 512 chars — chaining (`&&`, `;`, `|`), redirection and `$(...)` are rejected even when `ALLOW_SHELL_MACROS=true` |
+
+Rejected payloads are logged as `[WS <id>] Rejected <TYPE> payload (<code>): <message>` and dropped instead of reaching the keyboard or shell.
+
+### 🧪 Running the Tests
+
+The suite uses Node's built-in test runner — no extra dependencies:
+
+```bash
+npm test
+# or run a single file
+node test/validation.test.js
+```
+
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically.
+
+---
+
 ## 📜 License
 
 Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
