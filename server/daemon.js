@@ -13,6 +13,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { exec, spawn, execSync } = require('child_process');
+const {
+  validateMacroPayload,
+  validateTypeTextPayload,
+  validateButtonPayload,
+} = require('./validation');
 
 // ─── Process Stream Protection & Safe Logging ────────────────────────
 const LOG_FILE = path.join(__dirname, '..', 'daemon.log');
@@ -1166,6 +1171,12 @@ class WebSocketClient {
     broadcastJSON('INPUT_TELEMETRY', { ...payloadData, ...meta }, this);
   }
 
+  rejectInvalidPayload(type, error) {
+    const code = (error && error.code) || 'INVALID_PAYLOAD';
+    const message = (error && error.message) || 'Malformed payload';
+    console.warn(`[WS ${this.id}] Rejected ${type} payload (${code}): ${message}`);
+  }
+
   handleMessage(msg) {
     const { type, payload, t } = msg;
 
@@ -1276,67 +1287,84 @@ class WebSocketClient {
     }
 
     if (type === 'BTN_DOWN') {
-      if (payload && payload.key) {
-        const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
-        const vigemBtn = VIGEM_BUTTON_MAP[payload.key];
-        if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
-          if (vigemBtn === 'LT' || vigemBtn === 'RT') {
-            input.gamepadTrigger(slot, vigemBtn, 255);
-          } else {
-            input.gamepadButton(slot, vigemBtn, true);
-          }
-        } else {
-          if (!this.heldKeys.has(payload.key)) {
-            this.heldKeys.add(payload.key);
-            input.keyDown(payload.key);
-          }
-        }
-        this.broadcastTelemetry({ action: 'BTN_DOWN', key: payload.key });
+      const check = validateButtonPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
       }
+      const key = check.value;
+      const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
+      const vigemBtn = VIGEM_BUTTON_MAP[key];
+      if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
+        if (vigemBtn === 'LT' || vigemBtn === 'RT') {
+          input.gamepadTrigger(slot, vigemBtn, 255);
+        } else {
+          input.gamepadButton(slot, vigemBtn, true);
+        }
+      } else {
+        if (!this.heldKeys.has(key)) {
+          this.heldKeys.add(key);
+          input.keyDown(key);
+        }
+      }
+      this.broadcastTelemetry({ action: 'BTN_DOWN', key });
       return;
     }
     if (type === 'BTN_UP') {
-      if (payload && payload.key) {
-        const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
-        const vigemBtn = VIGEM_BUTTON_MAP[payload.key];
-        if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
-          if (vigemBtn === 'LT' || vigemBtn === 'RT') {
-            input.gamepadTrigger(slot, vigemBtn, 0);
-          } else {
-            input.gamepadButton(slot, vigemBtn, false);
-          }
-        } else {
-          if (this.heldKeys.has(payload.key)) {
-            this.heldKeys.delete(payload.key);
-            input.keyUp(payload.key);
-          }
-        }
-        this.broadcastTelemetry({ action: 'BTN_UP', key: payload.key });
+      const check = validateButtonPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
       }
+      const key = check.value;
+      const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
+      const vigemBtn = VIGEM_BUTTON_MAP[key];
+      if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
+        if (vigemBtn === 'LT' || vigemBtn === 'RT') {
+          input.gamepadTrigger(slot, vigemBtn, 0);
+        } else {
+          input.gamepadButton(slot, vigemBtn, false);
+        }
+      } else {
+        if (this.heldKeys.has(key)) {
+          this.heldKeys.delete(key);
+          input.keyUp(key);
+        }
+      }
+      this.broadcastTelemetry({ action: 'BTN_UP', key });
       return;
     }
     if (type === 'BTN_TAP') {
-      if (payload && payload.key) {
-        const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
-        const vigemBtn = VIGEM_BUTTON_MAP[payload.key];
-        if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
-          if (vigemBtn === 'LT' || vigemBtn === 'RT') {
-            input.gamepadTrigger(slot, vigemBtn, 255);
-            setTimeout(() => input.gamepadTrigger(slot, vigemBtn, 0), 40);
-          } else {
-            input.gamepadButton(slot, vigemBtn, true);
-            setTimeout(() => input.gamepadButton(slot, vigemBtn, false), 40);
-          }
-        } else {
-          input.keyTap(payload.key);
-        }
-        this.broadcastTelemetry({ action: 'BTN_TAP', key: payload.key });
+      const check = validateButtonPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
       }
+      const key = check.value;
+      const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
+      const vigemBtn = VIGEM_BUTTON_MAP[key];
+      if (vigemBtn && input.win32Helper && input.win32Helper.vigemEnabled) {
+        if (vigemBtn === 'LT' || vigemBtn === 'RT') {
+          input.gamepadTrigger(slot, vigemBtn, 255);
+          setTimeout(() => input.gamepadTrigger(slot, vigemBtn, 0), 40);
+        } else {
+          input.gamepadButton(slot, vigemBtn, true);
+          setTimeout(() => input.gamepadButton(slot, vigemBtn, false), 40);
+        }
+      } else {
+        input.keyTap(key);
+      }
+      this.broadcastTelemetry({ action: 'BTN_TAP', key });
       return;
     }
 
     if (type === 'TYPE_TEXT') {
-      if (payload.text) input.typeString(payload.text);
+      const check = validateTypeTextPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
+      }
+      input.typeString(check.value);
       return;
     }
 
@@ -1364,16 +1392,23 @@ class WebSocketClient {
     }
 
     if (type === 'MACRO_EXEC') {
-      if (payload.action === 'SHELL' && payload.cmd) {
-        if (!ALLOW_SHELL_MACROS) {
-          console.warn(`[SECURITY] Blocked SHELL execution for command: "${payload.cmd}". Set ALLOW_SHELL_MACROS=true to enable.`);
-          return;
+      const check = validateMacroPayload(payload, { allowShell: ALLOW_SHELL_MACROS });
+      if (!check.ok) {
+        if (check.error.code === 'SHELL_DISABLED') {
+          const attempted = payload && payload.cmd !== undefined ? String(payload.cmd).slice(0, 120) : '';
+          console.warn(`[SECURITY] Blocked SHELL execution for command: "${attempted}". Set ALLOW_SHELL_MACROS=true to enable.`);
+        } else {
+          this.rejectInvalidPayload(type, check.error);
         }
-        exec(payload.cmd);
-      } else if (payload.action === 'KEY') {
-        input.keyTap(payload.key);
-      } else if (payload.action === 'TEXT') {
-        input.typeString(payload.text || '');
+        return;
+      }
+      const macro = check.value;
+      if (macro.action === 'SHELL') {
+        exec(macro.cmd);
+      } else if (macro.action === 'KEY') {
+        input.keyTap(macro.key);
+      } else if (macro.action === 'TEXT') {
+        input.typeString(macro.text);
       }
       return;
     }
