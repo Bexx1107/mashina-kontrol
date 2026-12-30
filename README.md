@@ -161,13 +161,20 @@ Output binaries are generated in the `dist/` directory.
 
 ## 🎨 Switchable Hardware Themes
 
-Mashina Kontrol includes 5 built-in machined themes tailored for OLED battery savings and tactile contrast:
+Mashina Kontrol ships with 6 built-in hardware palettes tuned for OLED battery savings and tactile contrast. Every palette drives the same semantic tokens (`--accent-on`, `--accent-hover`, `--shadow-hard`, `--touch-min`), so fills, ink and mechanical shadows stay coherent across dark, light and monochrome finishes:
 
-* **Cyber Dark** (Default) — Carbon black with high-contrast signal crimson & amber accents.
-* **Pure Amber** — Monochromatic amber glow reminiscent of classic Braun & retro computing gear.
-* **Matrix Terminal** — CRT phosphor green aesthetic with deep terminal blacks.
-* **DualSense Titanium** — Crisp slate and frosted accents inspired by modern console hardware.
-* **Paper Minimal** — Ultra-clean daylight theme with crisp typographic hierarchy.
+* **Charcoal (CNC)** (Default) — Machined charcoal with a signal crimson accent and warm workshop-paper text.
+* **Blueprint Paper** — Daylight blueprint finish with softened mechanical shadows for bright rooms.
+* **Amber CRT** — Phosphor amber terminal glow with dark ink on amber accent fills.
+* **1990s Japanese** — Warm beige retro-console shell with a violet accent.
+* **Machined Stealth** — Near-black stealth chassis with cyan accent.
+* **Graphite Mono** — Pure dark monochrome finish: signal-white accent, greyscale status LEDs and no chromatic highlights.
+
+The active palette is stored in `localStorage` and synced to `<meta name="theme-color">`, so the mobile browser chrome follows the app background.
+
+### 🤏 Mobile Touch Targets
+
+Under `(hover: none) and (pointer: coarse)` and in portrait orientation, interactive controls enforce a **44px minimum hit target** (`--touch-min`) per WCAG 2.5.8 / Apple HIG — covering header actions, mode tabs, fullscreen, modal close buttons, keyboard rows, presentation aux keys, lobby swatches and edit-mode tools. Short landscape phones step down to 36px controls with a slightly taller header rather than shrinking below usability.
 
 ---
 
@@ -194,7 +201,7 @@ npm test
 node test/validation.test.js
 ```
 
-`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically.
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules.
 
 ---
 
