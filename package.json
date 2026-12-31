@@ -13,6 +13,7 @@
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
     "dist": "electron-builder",
+    "check": "node tools/check-syntax.js",
     "test": "node test/test-loop.js"
   },
   "keywords": [
