@@ -342,6 +342,106 @@ header.machina-header {
 .led-indicator.reconnecting { background-color: var(--mashina-amber); box-shadow: 0 0 5px var(--mashina-amber); }
 .led-indicator.offline { background-color: var(--mashina-red); box-shadow: 0 0 5px var(--mashina-red); }
 
+.conn-status-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.conn-status-label[data-state="online"] { color: var(--mashina-emerald); }
+.conn-status-label[data-state="reconnecting"] { color: var(--mashina-amber); }
+.conn-status-label[data-state="offline"] { color: var(--mashina-red); }
+
+/* Connection State & Reconnection Indicator Banner */
+.connection-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 10px 0;
+  padding: 5px 10px;
+  background: var(--mashina-tile-press);
+  border: 1px solid var(--mashina-amber);
+  border-left-width: 3px;
+  border-radius: var(--radius-crisp);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+
+.connection-banner[data-state="offline"] {
+  border-color: var(--mashina-red);
+}
+
+.connection-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--mashina-amber);
+  box-shadow: 0 0 6px var(--mashina-amber);
+  animation: connectionPulse 1.1s ease-in-out infinite;
+}
+
+.connection-banner[data-state="offline"] .connection-dot {
+  background-color: var(--mashina-red);
+  box-shadow: 0 0 6px var(--mashina-red);
+  animation: none;
+}
+
+.connection-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.connection-countdown {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.connection-retry-btn {
+  flex-shrink: 0;
+  background: var(--mashina-tile);
+  border: 1px solid var(--mashina-line-light);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 8px;
+  min-height: 28px;
+  border-radius: var(--radius-crisp);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+
+.connection-retry-btn:hover {
+  border-color: var(--mashina-amber);
+  color: var(--mashina-amber);
+}
+
+.connection-retry-btn:active {
+  transform: translateY(1px);
+}
+
+@keyframes connectionPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-dot { animation: none; }
+}
+
 .action-btn {
   background: var(--mashina-tile);
   border: 1px solid var(--mashina-line);
@@ -429,6 +529,7 @@ main.deck-stage {
 
   /* Finger-sized hit targets — WCAG 2.5.8 / Apple HIG 44px minimum */
   .action-btn,
+  .connection-retry-btn,
   .mode-btn,
   .theme-opt-btn,
   .prompter-ctrl-btn,

@@ -86,8 +86,9 @@
         <button class="action-btn" id="btn-settings-modal" title="Machinery Settings">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         </button>
-        <div class="telemetry-pill">
-          <span class="led-indicator offline" id="led-status"></span>
+        <div class="telemetry-pill" id="telemetry-pill">
+          <span class="led-indicator offline" id="led-status" title="Connection status"></span>
+          <span class="conn-status-label" id="conn-status-label" data-state="reconnecting">SYNC</span>
           <span id="latency-val">--</span>
         </div>
         <button class="action-btn" id="btn-qr-modal" title="Pairing info">
@@ -98,6 +99,14 @@
         </button>
       </div>
     </header>
+
+    <!-- Connection State & Reconnection Indicator Banner -->
+    <div class="connection-banner" id="connection-banner" role="status" aria-live="polite" data-state="reconnecting" style="display: none;">
+      <span class="connection-dot" id="connection-dot"></span>
+      <span class="connection-banner-text" id="connection-banner-text">Connecting to Mashina host…</span>
+      <span class="connection-countdown" id="connection-countdown"></span>
+      <button type="button" class="connection-retry-btn" id="btn-conn-retry" title="Retry connection immediately">RETRY NOW</button>
+    </div>
 
     <!-- iOS Safari Fullscreen / PWA Installation Tip Banner -->
     <div id="ios-fullscreen-tip" class="ios-tip-banner" style="display: none;">

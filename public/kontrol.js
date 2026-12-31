@@ -74,6 +74,10 @@
     connected: false,
     authenticated: false,
     authAttempted: false,
+    connectionState: 'connecting',
+    reconnectAttempt: 0,
+    reconnectDueAt: 0,
+    reconnectCountdown: null,
     latency: 0,
     pingInterval: null,
     wakeLock: null,
@@ -140,6 +144,11 @@
   const el = {
     html: document.documentElement,
     led: document.getElementById('led-status'),
+    connStatusLabel: document.getElementById('conn-status-label'),
+    connBanner: document.getElementById('connection-banner'),
+    connBannerText: document.getElementById('connection-banner-text'),
+    connCountdown: document.getElementById('connection-countdown'),
+    connRetryBtn: document.getElementById('btn-conn-retry'),
     latencyText: document.getElementById('latency-val'),
     clientSlotBadge: document.getElementById('client-slot-badge'),
     playerBadge: document.getElementById('player-badge'),
@@ -315,12 +324,122 @@
 
   let reconnectTimer = null;
 
-  function scheduleReconnect(delay = 1500) {
+  const RECONNECT_BASE_MS = 1500;
+  const RECONNECT_MAX_MS = 15000;
+
+  // User-facing copy for each connection state (indicator pill + banner).
+  const CONNECTION_STATES = {
+    connecting: {
+      label: 'SYNC',
+      banner: 'Connecting to Mashina host…',
+      tone: 'reconnecting'
+    },
+    reconnecting: {
+      label: 'RETRY',
+      banner: 'Connection lost — reconnecting…',
+      tone: 'reconnecting'
+    },
+    offline: {
+      label: 'OFF',
+      banner: 'Host unreachable — check that Mashina Kontrol is running',
+      tone: 'offline'
+    },
+    online: {
+      label: 'LIVE',
+      banner: 'Connected',
+      tone: 'online'
+    }
+  };
+
+  function clearReconnectCountdown() {
+    if (state.reconnectCountdown) {
+      clearInterval(state.reconnectCountdown);
+      state.reconnectCountdown = null;
+    }
+    state.reconnectDueAt = 0;
+  }
+
+  function startReconnectCountdown() {
+    if (state.reconnectCountdown) {
+      clearInterval(state.reconnectCountdown);
+      state.reconnectCountdown = null;
+    }
+    if (!state.reconnectDueAt) return;
+    state.reconnectCountdown = setInterval(renderConnectionBanner, 250);
+  }
+
+  function renderConnectionBanner() {
+    if (!el.connBanner) return;
+    const cfg = CONNECTION_STATES[state.connectionState] || CONNECTION_STATES.offline;
+    el.connBanner.dataset.state = cfg.tone;
+    if (cfg.tone === 'online') {
+      el.connBanner.style.display = 'none';
+      return;
+    }
+    el.connBanner.style.display = 'flex';
+    if (el.connBannerText) {
+      let text = cfg.banner;
+      if (state.connectionState === 'reconnecting' && state.reconnectAttempt > 0) {
+        text += ` (attempt ${state.reconnectAttempt})`;
+      }
+      el.connBannerText.textContent = text;
+    }
+    if (el.connCountdown) {
+      if (state.reconnectDueAt) {
+        const secs = Math.max(0, Math.ceil((state.reconnectDueAt - Date.now()) / 1000));
+        el.connCountdown.textContent = `retry in ${secs}s`;
+      } else {
+        el.connCountdown.textContent = '';
+      }
+    }
+  }
+
+  function scheduleReconnect(delay = RECONNECT_BASE_MS) {
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    const attempt = state.reconnectAttempt + 1;
+    state.reconnectAttempt = attempt;
+    const waitMs = Math.min(
+      RECONNECT_MAX_MS,
+      Math.round(delay * Math.pow(1.5, Math.max(0, attempt - 1)))
+    );
+    state.reconnectDueAt = Date.now() + waitMs;
+    updateStatus('reconnecting');
+    startReconnectCountdown();
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
+      clearReconnectCountdown();
       initWebSocket();
-    }, delay);
+    }, waitMs);
+    return waitMs;
+  }
+
+  function forceReconnect() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    clearReconnectCountdown();
+    state.reconnectAttempt = 0;
+    state.authAttempted = false;
+    if (state.ws) {
+      state.ws.onopen = null;
+      state.ws.onclose = null;
+      state.ws.onerror = null;
+      state.ws.onmessage = null;
+      try { state.ws.close(); } catch {}
+      state.ws = null;
+    }
+    initWebSocket();
+  }
+
+  function setupConnectionBanner() {
+    if (el.connRetryBtn) {
+      el.connRetryBtn.addEventListener('click', () => {
+        vibrate(10);
+        forceReconnect();
+      });
+    }
+    renderConnectionBanner();
   }
 
   function getSessionId() {
@@ -369,7 +488,7 @@
     const qs = urlParams.toString();
     const wsUrl = `${proto}//${loc.hostname}:${port}${qs ? '?' + qs : ''}`;
 
-    updateStatus('reconnecting');
+    updateStatus(state.reconnectAttempt > 0 ? 'reconnecting' : 'connecting');
 
     try {
       state.ws = new WebSocket(wsUrl);
@@ -380,6 +499,8 @@
     }
 
     state.ws.onopen = () => {
+      state.reconnectAttempt = 0;
+      clearReconnectCountdown();
       fetchHostInfo();
 
       if (isLocalHost) {
@@ -610,13 +731,25 @@
   }
 
   function updateStatus(status) {
-    if (!el.led) return;
-    el.led.className = `led-indicator ${status}`;
-    if (status === 'online') {
-      if (el.latencyText && state.latency === 0) el.latencyText.textContent = '<1ms';
-    } else {
-      if (el.latencyText) el.latencyText.textContent = '--';
+    const key = CONNECTION_STATES[status] ? status : 'offline';
+    state.connectionState = key;
+    const cfg = CONNECTION_STATES[key];
+    if (el.led) {
+      el.led.className = `led-indicator ${cfg.tone}`;
+      el.led.title = cfg.banner;
     }
+    if (el.connStatusLabel) {
+      el.connStatusLabel.textContent = cfg.label;
+      el.connStatusLabel.dataset.state = cfg.tone;
+    }
+    if (el.latencyText) {
+      if (cfg.tone === 'online') {
+        if (state.latency === 0) el.latencyText.textContent = '<1ms';
+      } else {
+        el.latencyText.textContent = '--';
+      }
+    }
+    renderConnectionBanner();
   }
 
   function startPingTelemetry() {
@@ -3019,6 +3152,7 @@
     }
 
     try { setTheme(state.currentTheme); } catch (e) { console.error('setTheme:', e); }
+    try { setupConnectionBanner(); } catch (e) { console.error('setupConnectionBanner:', e); }
     try { initWebSocket(); } catch (e) { console.error('initWebSocket:', e); }
     try { setupUIControls(); } catch (e) { console.error('setupUIControls:', e); }
     try { setLayout(state.currentLayout); } catch (e) { console.error('setLayout:', e); }
