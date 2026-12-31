@@ -98,22 +98,85 @@
 
 ---
 
-### 💻 Run From Source (Developers)
+## 💻 Local Development
+
+### Prerequisites
+
+* **Node.js 20+** and **npm 10+** — the runtime daemon ships with **zero production dependencies**, so `npm install` only pulls the dev toolchain (`electron`, `electron-builder`).
+* **Windows 10/11** — the prebuilt `server/bin/kontrol-wininput.exe` and `Nefarius.ViGEm.Client.dll` are checked in, so input injection and the virtual XInput pad work out of the box. The optional ViGEmBus kernel driver installer lives in `drivers/ViGEmBusSetup.exe`.
+* **macOS** — compile the CoreGraphics helper once with `clang` (command below) and grant Accessibility permissions to the terminal or app.
+* **Linux** — `npm start`, `npm run check` and `npm test` all work for UI, protocol and validation work, but there is no native input bridge: control messages are accepted and dropped at the input layer.
+
+### Command Reference
+
+| Command | Description |
+| --- | --- |
+| `npm install` | Install dev dependencies (Electron + electron-builder) |
+| `npm start` | Start the **headless daemon** (`server/daemon.js`) — pure Node.js, no Electron |
+| `npm run electron` | Launch the **Electron host** (`electron/main.js`): spawns the daemon, opens the Command Hub window and adds the system tray icon |
+| `npm run dev` | Alias of `npm run electron` |
+| `npm run check` | Syntax-check every `.js` / `.cjs` / `.mjs` file in `server/`, `electron/`, `public/`, `test/` and `tools/` (cross-platform, no dependencies) |
+| `npm test` | Run the full `node:test` suite through `test/test-loop.js` |
+| `node test/validation.test.js` | Run a single test file directly |
+| `npm run build:win` | Package the Windows NSIS installer + portable `.exe` into `dist/` |
+| `npm run build:mac` | Package the macOS `.dmg` + `.zip` (arm64 & x64) into `dist/` |
+| `npm run dist` | Package for the host platform |
+
+### Typical Dev Loop
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Bexx1107/mashina-kontrol.git
 cd mashina-kontrol
 
-# 2. Install dependencies
+# 2. Install dev toolchain
 npm install
 
-# 3. Launch the desktop Electron application
+# 3. Fast gates before booting anything
+npm run check    # syntax gate over every JS file
+npm test         # unit + static UI contract tests
+
+# 4. Run the full desktop host (daemon + Electron window + tray)
 npm run electron
 
-# Or run headless daemon (pure Node.js)
+# ...or run the headless daemon only (serves the PWA on http://localhost:3480)
 npm start
 ```
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `KONTROL_PORT` | `3480` | HTTP + WebSocket listen port (`server/daemon.js`, forwarded by `electron/main.js`) |
+| `KONTROL_PIN` | `""` | Pins the pairing PIN for the run instead of reading/creating `.pin` |
+| `ALLOW_SHELL_MACROS` | unset (`false`) | Set to `true` to permit `MACRO_EXEC` with a `SHELL` action (`validateShellCommand` still rejects chaining/redirection) |
+| `KONTROL_RESOURCES_PATH` | `""` | Extra lookup root for `server/bin/kontrol-macinput` in packaged builds (set automatically by Electron to `process.resourcesPath`) |
+
+### Runtime Files (gitignored)
+
+| File | Written by | Purpose |
+| --- | --- | --- |
+| `.pin` | `server/daemon.js` | Persisted 4–6 digit pairing PIN, reused across restarts and read by the Electron host |
+| `presets.json` | `/api/presets` (POST) | Saved client presets / layout state |
+| `daemon.log` | `server/daemon.js` | Mirror of all console output so daemon diagnostics survive a closed terminal |
+
+### Rebuilding the Native Input Helpers
+
+```bash
+# macOS — CoreGraphics / ApplicationServices input bridge
+mkdir -p server/bin
+clang -framework ApplicationServices -framework CoreGraphics -O2 \
+  -o server/bin/kontrol-macinput server/src/KontrolMacInput.c
+chmod +x server/bin/kontrol-macinput
+```
+
+```powershell
+# Windows — Win32 SendInput bridge (csc.exe ships with .NET Framework 4.x)
+& "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ `
+  /win32icon:app.ico /out:server\bin\kontrol-wininput.exe server\src\KontrolWinInput.cs
+```
+
+The Windows daemon also recompiles `server/src/KontrolWinInput.cs` on demand using the same `csc.exe` location if the `.exe` is missing.
 
 ---
 
@@ -156,6 +219,60 @@ Output binaries are generated in the `dist/` directory.
 │  Steam, Overcooked, Emulators │ │ OBS, Discord, Desktop │
 └───────────────────────────────┘ └───────────────────────┘
 ```
+
+### 🗂️ Repository Map
+
+| Path | Responsibility |
+| --- | --- |
+| `server/daemon.js` | The whole host engine in one file: HTTP server, static PWA hosting, RFC 6455 WebSocket upgrade, PIN authentication, 8-player lobby, telemetry broadcast and platform input dispatch |
+| `server/validation.js` | Pure, dependency-free payload validators (`validateMacroPayload`, `validateKeySpec`, `validateTextPayload`, `validateShellCommand`) |
+| `server/src/KontrolWinInput.cs` | Win32 `SendInput` + ViGEmBus bridge, compiled to `server/bin/kontrol-wininput.exe` |
+| `server/src/KontrolMacInput.c` | CoreGraphics / ApplicationServices bridge, compiled to `server/bin/kontrol-macinput` on macOS |
+| `server/src/KontrolLauncher.cs` | Windows native launcher shim source (kept out of the packaged app) |
+| `server/bin/` | Shipped helpers + the `Nefarius.ViGEm.Client.dll` assembly and `vigem_pkg/` reference package |
+| `electron/main.js` · `electron/preload.js` | Desktop shell: spawns the daemon with `ELECTRON_RUN_AS_NODE=1`, polls `/api/info` until it is ready, loads the Command Hub window and owns the tray menu |
+| `public/index.html` · `public/kontrol.css` · `public/kontrol.js` | Zero-install PWA: the 6 decks, hardware themes, connection-state indicator and error boundary |
+| `public/presentation.html` | Standalone speaker teleprompter view |
+| `public/qrcode.js` · `public/sw.js` · `public/manifest.json` | QR pairing renderer, service worker and PWA manifest |
+| `drivers/ViGEmBusSetup.exe` | Bundled offline ViGEmBus installer (invoked by `/api/driver/install`) |
+| `test/` | `node:test` suites auto-discovered by `test/test-loop.js` |
+| `tools/` | Developer utilities — `tools/check-syntax.js` (`npm run check`) and `tools/create-icon.ps1` |
+| `.github/workflows/release.yml` | Tag-driven macOS build: compiles `kontrol-macinput` with `clang`, runs `electron-builder --mac --publish never`, uploads `.dmg` / `.zip` artifacts |
+
+### 🔌 Control Channel (WebSocket)
+
+Every client connects to the same port as the HTTP server (`ws://<host>:3480`) and is tracked by an 8-slot lobby:
+
+1. **Handshake** — the daemon sends `CLIENT_INFO`; remote clients receive `AUTH_REQUIRED` until they answer `AUTH { pin }` (localhost loopback is trusted automatically). Frames from unauthenticated sockets are dropped.
+2. **Session** — after `AUTH_SUCCESS` the daemon pushes `SLOT_STATE`, then broadcasts `CLIENT_COUNT` and `INPUT_TELEMETRY` to the desktop hub monitor.
+3. **Keepalive** — `PING` → `PONG` JSON frames plus WebSocket ping/pong opcodes, with held keys released on disconnect.
+
+| Client → Daemon | Payload | Notes |
+| --- | --- | --- |
+| `AUTH` | `{ pin }` | Pairing PIN from `.pin` / `KONTROL_PIN` |
+| `CLAIM_SLOT` / `RELEASE_SLOT` | `{ slot, name, color }` | Slot 1–8; disconnected slots stay in `reconnecting` for an 8s grace period |
+| `BTN_DOWN` / `BTN_UP` / `BTN_TAP` | `{ key }` | Validated key spec; drives the virtual pad on Windows or falls back to scan-code injection |
+| `STICK_MOVE` | `{ stick, x, y }` | Analog thumbstick |
+| `TYPE_TEXT` | `{ text }` | ≤ 4096 chars, control characters rejected |
+| `MOUSE_MOVE` / `MOUSE_CLICK` / `MOUSE_SCROLL` | `{ dx, dy }` / `{ button }` / `{ direction }` | Trackpad events |
+| `MACRO_EXEC` | `{ action: 'KEY' \| 'TEXT' \| 'SHELL', key, text, cmd }` | `SHELL` only when `ALLOW_SHELL_MACROS=true` |
+| binary frame | `[0x03][int16 dx][int16 dy]` | Compact trackpad motion frame on opcode `0x2` |
+
+### 🌐 HTTP Surface
+
+| Endpoint | Method | Behaviour |
+| --- | --- | --- |
+| `/api/info` | `GET` | Version, platform, hostname, uptime, LAN interfaces, ViGEm status; the pairing PIN is only returned to loopback requests |
+| `/api/pin` | `GET` / `POST` | Read or rotate the pairing PIN; `POST` requires loopback or an `X-Pairing-PIN` header |
+| `/api/driver/install` | any | Launches the bundled ViGEmBus installer (or falls back to `winget`); Windows only |
+| `/api/presets` | `GET` / `POST` | Reads/writes `presets.json`; `POST` requires loopback or the PIN and is capped at 256 KB |
+| `/*` | `GET` | Static files from `public/`, with path-traversal rejection (403) |
+
+### 🖥️ Platform Input Bridges
+
+* **`win32`** — `Win32InputHelper` spawns `server/bin/kontrol-wininput.exe` and pipes commands over stdin. When ViGEm is available, slots 1–4 get real virtual Xbox 360 pads via `Nefarius.ViGEm.Client.dll`; otherwise mapped buttons fall back to `SendInput` scan codes.
+* **`darwin`** — `MacInputHelper` locates `kontrol-macinput` (packaged resources, `KONTROL_RESOURCES_PATH`, `app.asar.unpacked`, or `server/bin`) and dispatches CoreGraphics events.
+* **other (`linux`, …)** — no native bridge: the daemon serves the PWA, authenticates clients and validates payloads, then drops input calls at the input layer.
 
 ---
 
@@ -202,7 +319,8 @@ Rejected payloads are logged as `[WS <id>] Rejected <TYPE> payload (<code>): <me
 The suite uses Node's built-in test runner — no extra dependencies:
 
 ```bash
-npm test
+npm run check   # cross-platform syntax gate over every JS file
+npm test        # full suite
 # or run a single file
 node test/validation.test.js
 ```
