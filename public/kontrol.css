@@ -530,6 +530,7 @@ main.deck-stage {
   /* Finger-sized hit targets — WCAG 2.5.8 / Apple HIG 44px minimum */
   .action-btn,
   .connection-retry-btn,
+  .error-boundary-dismiss,
   .mode-btn,
   .theme-opt-btn,
   .prompter-ctrl-btn,
@@ -2596,6 +2597,77 @@ body.edit-mode-active .customizer-selected {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-main);
+}
+
+/* Global Error Boundary Banner */
+.error-boundary {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 10px;
+  background: var(--mashina-tile-press);
+  border: 1px solid var(--mashina-red);
+  border-left-width: 3px;
+  border-radius: var(--radius-crisp);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+
+.error-boundary[hidden] {
+  display: none;
+}
+
+.error-boundary-badge {
+  flex-shrink: 0;
+  padding: 2px 5px;
+  border-radius: var(--radius-crisp);
+  background: var(--mashina-red);
+  color: var(--accent-on);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.error-boundary-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.error-boundary-count {
+  flex-shrink: 0;
+  color: var(--mashina-red);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.error-boundary-dismiss {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--mashina-line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: var(--radius-crisp);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.error-boundary-dismiss:hover {
+  color: var(--text-main);
+  border-color: var(--mashina-red);
 }
 
 /* Orientation Banner (High-Contrast Tactical Hardware Pill) */

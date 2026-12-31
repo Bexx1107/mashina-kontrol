@@ -108,6 +108,14 @@
       <button type="button" class="connection-retry-btn" id="btn-conn-retry" title="Retry connection immediately">RETRY NOW</button>
     </div>
 
+    <!-- Global Error Boundary Banner -->
+    <div class="error-boundary" id="error-boundary" role="alert" aria-live="assertive" data-count="0" hidden>
+      <span class="error-boundary-badge">ERROR</span>
+      <span class="error-boundary-text" id="error-boundary-text"></span>
+      <span class="error-boundary-count" id="error-boundary-count"></span>
+      <button type="button" class="error-boundary-dismiss" id="btn-error-boundary-dismiss" title="Dismiss error message">✕</button>
+    </div>
+
     <!-- iOS Safari Fullscreen / PWA Installation Tip Banner -->
     <div id="ios-fullscreen-tip" class="ios-tip-banner" style="display: none;">
       <div class="ios-tip-card">

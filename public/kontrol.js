@@ -78,6 +78,11 @@
     reconnectAttempt: 0,
     reconnectDueAt: 0,
     reconnectCountdown: null,
+    errorBoundary: {
+      count: 0,
+      lastMessage: '',
+      lastAt: 0
+    },
     latency: 0,
     pingInterval: null,
     wakeLock: null,
@@ -149,6 +154,10 @@
     connBannerText: document.getElementById('connection-banner-text'),
     connCountdown: document.getElementById('connection-countdown'),
     connRetryBtn: document.getElementById('btn-conn-retry'),
+    errBoundary: document.getElementById('error-boundary'),
+    errBoundaryText: document.getElementById('error-boundary-text'),
+    errBoundaryCount: document.getElementById('error-boundary-count'),
+    errBoundaryDismiss: document.getElementById('btn-error-boundary-dismiss'),
     latencyText: document.getElementById('latency-val'),
     clientSlotBadge: document.getElementById('client-slot-badge'),
     playerBadge: document.getElementById('player-badge'),
@@ -440,6 +449,60 @@
       });
     }
     renderConnectionBanner();
+  }
+
+  // ─── Global Error Boundary ──────────────────────────────────────────
+  const ERROR_BOUNDARY_MAX_LENGTH = 240;
+  const ERROR_BOUNDARY_DEDUPE_MS = 1500;
+
+  function formatBoundaryError(input) {
+    if (!input) return 'Unknown application error';
+    if (typeof input === 'string') return input;
+    if (input.message) return String(input.message);
+    if (input.reason && input.reason.message) return String(input.reason.message);
+    if (input.reason !== undefined) return String(input.reason);
+    return 'Unknown application error';
+  }
+
+  function showErrorBoundary(message) {
+    const text = String(message || 'Unknown application error')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, ERROR_BOUNDARY_MAX_LENGTH) || 'Unknown application error';
+    const now = Date.now();
+    if (text === state.errorBoundary.lastMessage && now - state.errorBoundary.lastAt < ERROR_BOUNDARY_DEDUPE_MS) {
+      return;
+    }
+    state.errorBoundary.lastMessage = text;
+    state.errorBoundary.lastAt = now;
+    state.errorBoundary.count += 1;
+    if (el.errBoundaryText) el.errBoundaryText.textContent = text;
+    if (el.errBoundaryCount) {
+      el.errBoundaryCount.textContent = state.errorBoundary.count > 1 ? `×${state.errorBoundary.count}` : '';
+    }
+    if (el.errBoundary) {
+      el.errBoundary.hidden = false;
+      el.errBoundary.dataset.count = String(state.errorBoundary.count);
+    }
+  }
+
+  function dismissErrorBoundary() {
+    if (el.errBoundary) el.errBoundary.hidden = true;
+  }
+
+  function setupErrorBoundary() {
+    window.addEventListener('error', (event) => {
+      const detail = event && event.error && event.error.message
+        ? event.error.message
+        : (event && event.message ? event.message : 'Uncaught script error');
+      showErrorBoundary(detail);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      showErrorBoundary(formatBoundaryError(event));
+    });
+    if (el.errBoundaryDismiss) {
+      el.errBoundaryDismiss.addEventListener('click', dismissErrorBoundary);
+    }
   }
 
   function getSessionId() {
@@ -3151,6 +3214,7 @@
       if (hubDeck) hubDeck.classList.remove('active');
     }
 
+    try { setupErrorBoundary(); } catch (e) { console.error('setupErrorBoundary:', e); }
     try { setTheme(state.currentTheme); } catch (e) { console.error('setTheme:', e); }
     try { setupConnectionBanner(); } catch (e) { console.error('setupConnectionBanner:', e); }
     try { initWebSocket(); } catch (e) { console.error('initWebSocket:', e); }
