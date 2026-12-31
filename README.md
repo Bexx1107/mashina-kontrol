@@ -176,6 +176,12 @@ The active palette is stored in `localStorage` and synced to `<meta name="theme-
 
 Under `(hover: none) and (pointer: coarse)` and in portrait orientation, interactive controls enforce a **44px minimum hit target** (`--touch-min`) per WCAG 2.5.8 / Apple HIG — covering header actions, mode tabs, fullscreen, modal close buttons, keyboard rows, presentation aux keys, lobby swatches and edit-mode tools. Short landscape phones step down to 36px controls with a slightly taller header rather than shrinking below usability.
 
+### 🔌 Connection Indicator & Error Boundary
+
+Connection health is always visible in the header telemetry pill: the LED plus a compact state label (`SYNC`, `RETRY`, `OFF`, `LIVE`). When the WebSocket drops, a status banner explains the state, shows the current retry attempt and a live countdown to the next automatic reconnect (exponential backoff, 1.5× per attempt, capped at 15s), and offers a **RETRY NOW** button that immediately resets the backoff and reconnects. The banner hides itself as soon as the socket opens.
+
+Uncaught script errors and unhandled promise rejections are caught by a global error boundary and surfaced in a dismissible `ERROR` banner (bottom-right), with repeated messages deduped over a 1.5s window and long messages truncated to 240 characters.
+
 ---
 
 ## 🛡️ Input Validation & Tests
@@ -201,7 +207,7 @@ npm test
 node test/validation.test.js
 ```
 
-`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules.
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect backoff and error boundary hooks.
 
 ---
 
