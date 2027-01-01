@@ -17,7 +17,9 @@
  *  - Error `code` values are stable, machine-readable identifiers:
  *      INVALID_PAYLOAD, MISSING_ACTION, UNKNOWN_ACTION, INVALID_KEY,
  *      INVALID_TEXT, EMPTY_TEXT, TEXT_TOO_LONG, INVALID_COMMAND,
- *      EMPTY_COMMAND, COMMAND_TOO_LONG, UNSAFE_COMMAND, SHELL_DISABLED
+ *      EMPTY_COMMAND, COMMAND_TOO_LONG, UNSAFE_COMMAND, SHELL_DISABLED,
+ *      INVALID_STICK, INVALID_AXIS, INVALID_DELTA, INVALID_BUTTON,
+ *      INVALID_DIRECTION
  */
 
 const MACRO_LIMITS = Object.freeze({
@@ -28,6 +30,18 @@ const MACRO_LIMITS = Object.freeze({
 });
 
 const MACRO_ACTIONS = Object.freeze(['KEY', 'TEXT', 'SHELL']);
+
+// Analog stick and pointer limits. MAX_POINTER_DELTA mirrors the int16 range of
+// the compact binary trackpad frame so JSON and binary motion stay consistent.
+const INPUT_LIMITS = Object.freeze({
+  MAX_AXIS: 1,
+  MAX_POINTER_DELTA: 32767,
+  MIN_BUTTON: 1,
+  MAX_BUTTON: 5,
+});
+
+const STICK_IDS = Object.freeze(['LEFT', 'RIGHT']);
+const SCROLL_DIRECTIONS = Object.freeze([-1, 0, 1]);
 
 // Named keys are ASCII identifiers: A, BTN_A, NUM_0, F13, MEDIA_VOL_UP ...
 const NAMED_KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -49,6 +63,10 @@ function ok(value) {
 
 function fail(code, message) {
   return { ok: false, value: null, error: { code, message } };
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function resolveLimit(value, fallback) {
@@ -242,9 +260,101 @@ function isValidMacroPayload(payload, options = {}) {
   return validateMacroPayload(payload, options).ok;
 }
 
+/**
+ * Coerce a single finite number and clamp it into `[min, max]`.
+ * Returns null when the value is missing or not a finite number.
+ */
+function clampFiniteNumber(value, min, max) {
+  let n;
+  if (typeof value === 'number') {
+    n = value;
+  } else if (typeof value === 'string' && value.trim().length > 0) {
+    n = Number(value);
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(n)) return null;
+  return Math.min(Math.max(n, min), max);
+}
+
+/**
+ * Validate a STICK_MOVE payload.
+ *
+ * `stick` is normalized to `LEFT` / `RIGHT` and both axes are clamped to the
+ * normalized `[-1, 1]` range the virtual pad expects, so a malformed client can
+ * never push out-of-range values into the native axis bridge.
+ */
+function validateStickPayload(payload) {
+  if (!isPlainObject(payload)) {
+    return fail('INVALID_PAYLOAD', 'Payload must be an object');
+  }
+  const stick = typeof payload.stick === 'string' ? payload.stick.trim().toUpperCase() : '';
+  if (!STICK_IDS.includes(stick)) {
+    return fail('INVALID_STICK', 'Stick must be LEFT or RIGHT');
+  }
+  const x = clampFiniteNumber(payload.x, -INPUT_LIMITS.MAX_AXIS, INPUT_LIMITS.MAX_AXIS);
+  const y = clampFiniteNumber(payload.y, -INPUT_LIMITS.MAX_AXIS, INPUT_LIMITS.MAX_AXIS);
+  if (x === null || y === null) {
+    return fail('INVALID_AXIS', 'Stick axes x and y must be finite numbers');
+  }
+  return ok({ stick, x, y });
+}
+
+/**
+ * Validate a MOUSE_MOVE payload: pointer deltas clamped to the int16 range of
+ * the binary trackpad frame.
+ */
+function validateMouseMovePayload(payload) {
+  if (!isPlainObject(payload)) {
+    return fail('INVALID_PAYLOAD', 'Payload must be an object');
+  }
+  const maxDelta = INPUT_LIMITS.MAX_POINTER_DELTA;
+  const dx = clampFiniteNumber(payload.dx, -maxDelta, maxDelta);
+  const dy = clampFiniteNumber(payload.dy, -maxDelta, maxDelta);
+  if (dx === null || dy === null) {
+    return fail('INVALID_DELTA', 'Pointer deltas dx and dy must be finite numbers');
+  }
+  return ok({ dx, dy });
+}
+
+/**
+ * Validate a MOUSE_CLICK payload. A missing button defaults to the primary
+ * button (1); anything outside 1..5 is rejected.
+ */
+function validateMouseClickPayload(payload) {
+  if (!isPlainObject(payload)) {
+    return fail('INVALID_PAYLOAD', 'Payload must be an object');
+  }
+  const raw = payload.button === undefined || payload.button === null ? 1 : payload.button;
+  const button = clampFiniteNumber(raw, INPUT_LIMITS.MIN_BUTTON, INPUT_LIMITS.MAX_BUTTON);
+  if (button === null || !Number.isInteger(Number(raw))) {
+    return fail('INVALID_BUTTON', 'Mouse button must be an integer between 1 and 5');
+  }
+  return ok({ button });
+}
+
+/**
+ * Validate a MOUSE_SCROLL payload. A missing direction defaults to 0; only
+ * -1 (previous/up), 0 (no-op) and 1 (next/down) are accepted.
+ */
+function validateMouseScrollPayload(payload) {
+  if (!isPlainObject(payload)) {
+    return fail('INVALID_PAYLOAD', 'Payload must be an object');
+  }
+  const raw = payload.direction === undefined || payload.direction === null ? 0 : payload.direction;
+  const direction = Number(raw);
+  if (!Number.isFinite(direction) || !SCROLL_DIRECTIONS.includes(direction)) {
+    return fail('INVALID_DIRECTION', 'Scroll direction must be -1, 0 or 1');
+  }
+  return ok({ direction });
+}
+
 module.exports = {
   MACRO_LIMITS,
   MACRO_ACTIONS,
+  INPUT_LIMITS,
+  STICK_IDS,
+  SCROLL_DIRECTIONS,
   isPrintableAsciiChar,
   isValidKeyToken,
   normalizeKeySpec,
@@ -255,4 +365,8 @@ module.exports = {
   validateShellCommand,
   validateMacroPayload,
   isValidMacroPayload,
+  validateStickPayload,
+  validateMouseMovePayload,
+  validateMouseClickPayload,
+  validateMouseScrollPayload,
 };
