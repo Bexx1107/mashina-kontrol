@@ -253,9 +253,9 @@ Every client connects to the same port as the HTTP server (`ws://<host>:3480`) a
 | `AUTH` | `{ pin }` | Pairing PIN from `.pin` / `KONTROL_PIN` |
 | `CLAIM_SLOT` / `RELEASE_SLOT` | `{ slot, name, color }` | Slot 1–8; disconnected slots stay in `reconnecting` for an 8s grace period |
 | `BTN_DOWN` / `BTN_UP` / `BTN_TAP` | `{ key }` | Validated key spec; drives the virtual pad on Windows or falls back to scan-code injection |
-| `STICK_MOVE` | `{ stick, x, y }` | Analog thumbstick |
+| `STICK_MOVE` | `{ stick, x, y }` | Analog thumbstick (`LEFT`/`RIGHT`, axes clamped to `[-1, 1]`) |
 | `TYPE_TEXT` | `{ text }` | ≤ 4096 chars, control characters rejected |
-| `MOUSE_MOVE` / `MOUSE_CLICK` / `MOUSE_SCROLL` | `{ dx, dy }` / `{ button }` / `{ direction }` | Trackpad events |
+| `MOUSE_MOVE` / `MOUSE_CLICK` / `MOUSE_SCROLL` | `{ dx, dy }` / `{ button }` / `{ direction }` | Trackpad events (deltas clamped to `±32767`, button `1`–`5`, direction `-1`/`0`/`1`) |
 | `MACRO_EXEC` | `{ action: 'KEY' \| 'TEXT' \| 'SHELL', key, text, cmd }` | `SHELL` only when `ALLOW_SHELL_MACROS=true` |
 | binary frame | `[0x03][int16 dx][int16 dy]` | Compact trackpad motion frame on opcode `0x2` |
 
@@ -306,7 +306,7 @@ Uncaught script errors and unhandled promise rejections are caught by a global e
 
 ## 🛡️ Input Validation & Tests
 
-Every control message that reaches the daemon passes through the shared helpers in [`server/validation.js`](server/validation.js) before anything is sent to the OS input engine. The helpers are pure, dependency-free and never throw — each returns `{ ok, value, error }` where `error` carries a stable `code` (`INVALID_KEY`, `EMPTY_TEXT`, `UNSAFE_COMMAND`, `SHELL_DISABLED`, …).
+Every control message that reaches the daemon passes through the shared helpers in [`server/validation.js`](server/validation.js) before anything is sent to the OS input engine. The helpers are pure, dependency-free and never throw — each returns `{ ok, value, error }` where `error` carries a stable `code` (`INVALID_KEY`, `EMPTY_TEXT`, `UNSAFE_COMMAND`, `SHELL_DISABLED`, `INVALID_STICK`, `INVALID_AXIS`, `INVALID_DELTA`, `INVALID_BUTTON`, `INVALID_DIRECTION`, …).
 
 | Validator | Used by | What it enforces |
 | --- | --- | --- |
@@ -314,6 +314,10 @@ Every control message that reaches the daemon passes through the shared helpers 
 | `validateKeySpec` / `normalizeKeySpec` | `KEY`, `BTN_DOWN`, `BTN_UP`, `BTN_TAP` | Single printable characters, named keys (`BTN_A`, `F13`) and modifier chords (`LCONTROL+LSHIFT+M`, max 5 tokens) |
 | `validateTextPayload` | `TYPE_TEXT`, `MACRO_EXEC(TEXT)` | Non-empty string, ≤ 4096 chars, no control characters (tab/newline/CR allowed) |
 | `validateShellCommand` | `MACRO_EXEC(SHELL)` | Single command ≤ 512 chars — chaining (`&&`, `;`, `|`), redirection and `$(...)` are rejected even when `ALLOW_SHELL_MACROS=true` |
+| `validateStickPayload` | `STICK_MOVE` | Stick id normalized to `LEFT`/`RIGHT`, axes clamped to `[-1, 1]`, non-finite axes rejected |
+| `validateMouseMovePayload` | `MOUSE_MOVE` | Finite `dx`/`dy` deltas clamped to the int16 range (`±32767`) of the binary trackpad frame |
+| `validateMouseClickPayload` | `MOUSE_CLICK` | Button defaults to `1`, must be an integer between 1 and 5 |
+| `validateMouseScrollPayload` | `MOUSE_SCROLL` | Direction defaults to `0` and must be `-1`, `0` or `1` |
 
 Rejected payloads are logged as `[WS <id>] Rejected <TYPE> payload (<code>): <message>` and dropped instead of reaching the keyboard or shell.
 
@@ -328,7 +332,7 @@ npm test        # full suite
 node test/validation.test.js
 ```
 
-`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect wiring and error boundary hooks. Unit tests in `test/ws-reconnect.test.js` exercise the shared reconnect scheduler with a fake clock: backoff growth and the 15s cap, per-call base delays, `remainingSeconds`, countdown ticks, and the `cancelTimer` / `clearCountdown` / `cancel` / `reset` transitions.
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect wiring and error boundary hooks. `test/validation.test.js` covers the macro, text and key validators together with the analog-stick and pointer payload validators, and `test/server-wiring.test.js` statically asserts that `server/daemon.js` runs every control message through those helpers. Unit tests in `test/ws-reconnect.test.js` exercise the shared reconnect scheduler with a fake clock: backoff growth and the 15s cap, per-call base delays, `remainingSeconds`, countdown ticks, and the `cancelTimer` / `clearCountdown` / `cancel` / `reset` transitions.
 
 ---
 
