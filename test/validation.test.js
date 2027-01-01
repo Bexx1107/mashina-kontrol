@@ -24,6 +24,13 @@ const {
   validateShellCommand,
   validateMacroPayload,
   isValidMacroPayload,
+  INPUT_LIMITS,
+  STICK_IDS,
+  SCROLL_DIRECTIONS,
+  validateStickPayload,
+  validateMouseMovePayload,
+  validateMouseClickPayload,
+  validateMouseScrollPayload,
 } = validation;
 
 function expectOk(result, expectedValue) {
@@ -268,4 +275,107 @@ test('isValidMacroPayload mirrors validateMacroPayload.ok', () => {
   assert.equal(isValidMacroPayload({ action: 'SHELL', cmd: 'start spotify' }), false);
   assert.equal(isValidMacroPayload({ action: 'SHELL', cmd: 'start spotify' }, { allowShell: true }), true);
   assert.equal(isValidMacroPayload(null), false);
+});
+
+// ─── Analog stick and pointer payloads ───────────────────────────────
+
+test('input limits, stick ids and scroll directions are frozen', () => {
+  assert.equal(Object.isFrozen(INPUT_LIMITS), true);
+  assert.equal(Object.isFrozen(STICK_IDS), true);
+  assert.equal(Object.isFrozen(SCROLL_DIRECTIONS), true);
+  assert.deepEqual([...STICK_IDS], ['LEFT', 'RIGHT']);
+  assert.deepEqual([...SCROLL_DIRECTIONS], [-1, 0, 1]);
+  assert.equal(INPUT_LIMITS.MAX_POINTER_DELTA, 32767);
+  assert.equal(INPUT_LIMITS.MAX_BUTTON, 5);
+});
+
+test('validateStickPayload normalizes the stick id and keeps in-range axes', () => {
+  expectOk(validateStickPayload({ stick: 'LEFT', x: 0.5, y: -0.25 }), { stick: 'LEFT', x: 0.5, y: -0.25 });
+  expectOk(validateStickPayload({ stick: ' right ', x: 0, y: 0 }), { stick: 'RIGHT', x: 0, y: 0 });
+  expectOk(validateStickPayload({ stick: 'left', x: '-1', y: '0.5' }), { stick: 'LEFT', x: -1, y: 0.5 });
+});
+
+test('validateStickPayload clamps out-of-range axes to [-1, 1]', () => {
+  expectOk(validateStickPayload({ stick: 'LEFT', x: 42, y: -42 }), { stick: 'LEFT', x: 1, y: -1 });
+  expectOk(validateStickPayload({ stick: 'RIGHT', x: -2.5, y: 100 }), { stick: 'RIGHT', x: -1, y: 1 });
+});
+
+test('validateStickPayload rejects unknown sticks, non-finite axes and bad payloads', () => {
+  expectFail(validateStickPayload({ stick: 'UP', x: 0, y: 0 }), 'INVALID_STICK');
+  expectFail(validateStickPayload({ x: 0, y: 0 }), 'INVALID_STICK');
+  expectFail(validateStickPayload({ stick: 1, x: 0, y: 0 }), 'INVALID_STICK');
+  expectFail(validateStickPayload({ stick: 'LEFT', x: 'nope', y: 0 }), 'INVALID_AXIS');
+  expectFail(validateStickPayload({ stick: 'LEFT', x: NaN, y: 0 }), 'INVALID_AXIS');
+  expectFail(validateStickPayload({ stick: 'LEFT', x: Infinity, y: 0 }), 'INVALID_AXIS');
+  expectFail(validateStickPayload({ stick: 'LEFT', x: 0 }), 'INVALID_AXIS');
+  expectFail(validateStickPayload({ stick: 'LEFT', x: true, y: 0 }), 'INVALID_AXIS');
+  expectFail(validateStickPayload(null), 'INVALID_PAYLOAD');
+  expectFail(validateStickPayload('LEFT'), 'INVALID_PAYLOAD');
+  expectFail(validateStickPayload([]), 'INVALID_PAYLOAD');
+});
+
+test('validateStickPayload strips unexpected fields and never mutates its input', () => {
+  const payload = { stick: 'left', x: 0.5, y: 0.5, slot: 3, extra: { nested: true } };
+  const snapshot = JSON.parse(JSON.stringify(payload));
+  const result = validateStickPayload(payload);
+  expectOk(result, { stick: 'LEFT', x: 0.5, y: 0.5 });
+  assert.deepEqual(Object.keys(result.value).sort(), ['stick', 'x', 'y']);
+  assert.deepEqual(payload, snapshot);
+});
+
+test('validateMouseMovePayload accepts deltas and clamps extreme motion', () => {
+  expectOk(validateMouseMovePayload({ dx: 12, dy: -8 }), { dx: 12, dy: -8 });
+  expectOk(validateMouseMovePayload({ dx: 0, dy: 0 }), { dx: 0, dy: 0 });
+  expectOk(validateMouseMovePayload({ dx: '4', dy: '-4' }), { dx: 4, dy: -4 });
+  expectOk(validateMouseMovePayload({ dx: 999999, dy: -999999 }), {
+    dx: INPUT_LIMITS.MAX_POINTER_DELTA,
+    dy: -INPUT_LIMITS.MAX_POINTER_DELTA,
+  });
+});
+
+test('validateMouseMovePayload rejects missing, non-finite or non-object payloads', () => {
+  expectFail(validateMouseMovePayload({ dy: 4 }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload({ dx: 4 }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload({ dx: 'left', dy: 0 }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload({ dx: NaN, dy: NaN }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload({ dx: Infinity, dy: 0 }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload({ dx: [], dy: 0 }), 'INVALID_DELTA');
+  expectFail(validateMouseMovePayload(null), 'INVALID_PAYLOAD');
+  expectFail(validateMouseMovePayload(undefined), 'INVALID_PAYLOAD');
+  expectFail(validateMouseMovePayload(12), 'INVALID_PAYLOAD');
+});
+
+test('validateMouseClickPayload defaults to the primary button and bounds 1..5', () => {
+  expectOk(validateMouseClickPayload({}), { button: 1 });
+  expectOk(validateMouseClickPayload({ button: null }), { button: 1 });
+  expectOk(validateMouseClickPayload({ button: 2 }), { button: 2 });
+  expectOk(validateMouseClickPayload({ button: '3' }), { button: 3 });
+  expectOk(validateMouseClickPayload({ button: 5, extra: true }), { button: 5 });
+  expectOk(validateMouseClickPayload({ button: 99 }), { button: 5 });
+  expectOk(validateMouseClickPayload({ button: -4 }), { button: 1 });
+});
+
+test('validateMouseClickPayload rejects fractional, out-of-range and bad payloads', () => {
+  expectFail(validateMouseClickPayload({ button: 2.5 }), 'INVALID_BUTTON');
+  expectFail(validateMouseClickPayload({ button: 0.5 }), 'INVALID_BUTTON');
+  expectFail(validateMouseClickPayload({ button: 'right' }), 'INVALID_BUTTON');
+  expectFail(validateMouseClickPayload([]), 'INVALID_PAYLOAD');
+  expectFail(validateMouseClickPayload(null), 'INVALID_PAYLOAD');
+});
+
+test('validateMouseScrollPayload defaults to 0 and accepts only -1/0/1', () => {
+  expectOk(validateMouseScrollPayload({}), { direction: 0 });
+  expectOk(validateMouseScrollPayload({ direction: null }), { direction: 0 });
+  expectOk(validateMouseScrollPayload({ direction: -1 }), { direction: -1 });
+  expectOk(validateMouseScrollPayload({ direction: 1 }), { direction: 1 });
+  expectOk(validateMouseScrollPayload({ direction: '0', extra: 1 }), { direction: 0 });
+});
+
+test('validateMouseScrollPayload rejects directions outside -1/0/1 and bad payloads', () => {
+  expectFail(validateMouseScrollPayload({ direction: 2 }), 'INVALID_DIRECTION');
+  expectFail(validateMouseScrollPayload({ direction: -3 }), 'INVALID_DIRECTION');
+  expectFail(validateMouseScrollPayload({ direction: 0.5 }), 'INVALID_DIRECTION');
+  expectFail(validateMouseScrollPayload({ direction: 'up' }), 'INVALID_DIRECTION');
+  expectFail(validateMouseScrollPayload('up'), 'INVALID_PAYLOAD');
+  expectFail(validateMouseScrollPayload(null), 'INVALID_PAYLOAD');
 });

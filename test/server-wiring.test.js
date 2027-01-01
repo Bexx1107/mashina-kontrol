@@ -23,7 +23,15 @@ test('daemon imports the shared validation helpers', () => {
 });
 
 test('daemon defines every validator it relies on', () => {
-  for (const fn of ['validateMacroPayload', 'validateTypeTextPayload', 'validateButtonPayload']) {
+  for (const fn of [
+    'validateMacroPayload',
+    'validateTypeTextPayload',
+    'validateButtonPayload',
+    'validateStickPayload',
+    'validateMouseMovePayload',
+    'validateMouseClickPayload',
+    'validateMouseScrollPayload',
+  ]) {
     assert.equal(typeof validation[fn], 'function', `${fn} must be exported by server/validation.js`);
     assert.match(daemonSource, new RegExp(`${fn}\\(`), `daemon must call ${fn}()`);
   }
@@ -37,9 +45,28 @@ test('daemon no longer forwards raw payload fields to the input engine', () => {
     'input.keyDown(payload.key)',
     'input.keyUp(payload.key)',
     'VIGEM_BUTTON_MAP[payload.key]',
+    'input.mouseMove(payload.dx, payload.dy)',
+    'input.mouseClick(payload.button',
+    'input.mouseScroll(payload.direction',
+    'const { stick, x, y } = payload;',
   ];
   for (const snippet of forbidden) {
     assert.equal(daemonSource.includes(snippet), false, `raw payload forwarding still present: ${snippet}`);
+  }
+});
+
+test('daemon guards STICK_MOVE and MOUSE_* payloads before touching input', () => {
+  for (const validator of [
+    'validateStickPayload',
+    'validateMouseMovePayload',
+    'validateMouseClickPayload',
+    'validateMouseScrollPayload',
+  ]) {
+    const block = new RegExp(
+      `const check = ${validator}\\(payload\\);\\s*if \\(!check\\.ok\\) \\{\\s*this\\.rejectInvalidPayload\\(type, check\\.error\\);\\s*return;\\s*\\}`,
+      'm'
+    );
+    assert.match(daemonSource, block, `${validator} must reject malformed payloads before dispatch`);
   }
 });
 
