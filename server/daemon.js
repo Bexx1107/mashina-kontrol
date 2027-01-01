@@ -17,6 +17,10 @@ const {
   validateMacroPayload,
   validateTypeTextPayload,
   validateButtonPayload,
+  validateStickPayload,
+  validateMouseMovePayload,
+  validateMouseClickPayload,
+  validateMouseScrollPayload,
 } = require('./validation');
 
 // ─── Process Stream Protection & Safe Logging ────────────────────────
@@ -1369,7 +1373,12 @@ class WebSocketClient {
     }
 
     if (type === 'STICK_MOVE') {
-      const { stick, x, y } = payload;
+      const check = validateStickPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
+      }
+      const { stick, x, y } = check.value;
       const slot = (this.playerSlot && this.playerSlot <= 4) ? this.playerSlot : 1;
       this.handleStick(stick, x, y, slot);
       this.broadcastTelemetry({ action: 'STICK_MOVE', stick, x, y });
@@ -1377,17 +1386,32 @@ class WebSocketClient {
     }
 
     if (type === 'MOUSE_MOVE') {
-      input.mouseMove(payload.dx, payload.dy);
+      const check = validateMouseMovePayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
+      }
+      input.mouseMove(check.value.dx, check.value.dy);
       return;
     }
 
     if (type === 'MOUSE_CLICK') {
-      input.mouseClick(payload.button || 1);
+      const check = validateMouseClickPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
+      }
+      input.mouseClick(check.value.button);
       return;
     }
 
     if (type === 'MOUSE_SCROLL') {
-      input.mouseScroll(payload.direction || 0);
+      const check = validateMouseScrollPayload(payload);
+      if (!check.ok) {
+        this.rejectInvalidPayload(type, check.error);
+        return;
+      }
+      input.mouseScroll(check.value.direction);
       return;
     }
 
