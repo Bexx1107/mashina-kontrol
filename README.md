@@ -232,6 +232,7 @@ Output binaries are generated in the `dist/` directory.
 | `server/bin/` | Shipped helpers + the `Nefarius.ViGEm.Client.dll` assembly and `vigem_pkg/` reference package |
 | `electron/main.js` · `electron/preload.js` | Desktop shell: spawns the daemon with `ELECTRON_RUN_AS_NODE=1`, polls `/api/info` until it is ready, loads the Command Hub window and owns the tray menu |
 | `public/index.html` · `public/kontrol.css` · `public/kontrol.js` | Zero-install PWA: the 6 decks, hardware themes, connection-state indicator and error boundary |
+| `public/ws-reconnect.js` | Testable UMD reconnect scheduler shared by the PWA and `node:test`: capped 1.5× exponential backoff (`computeReconnectDelay`), retry countdown (`remainingSeconds`) and the timer/countdown state machine (`createReconnectScheduler`) |
 | `public/presentation.html` | Standalone speaker teleprompter view |
 | `public/qrcode.js` · `public/sw.js` · `public/manifest.json` | QR pairing renderer, service worker and PWA manifest |
 | `drivers/ViGEmBusSetup.exe` | Bundled offline ViGEmBus installer (invoked by `/api/driver/install`) |
@@ -297,6 +298,8 @@ Under `(hover: none) and (pointer: coarse)` and in portrait orientation, interac
 
 Connection health is always visible in the header telemetry pill: the LED plus a compact state label (`SYNC`, `RETRY`, `OFF`, `LIVE`). When the WebSocket drops, a status banner explains the state, shows the current retry attempt and a live countdown to the next automatic reconnect (exponential backoff, 1.5× per attempt, capped at 15s), and offers a **RETRY NOW** button that immediately resets the backoff and reconnects. The banner hides itself as soon as the socket opens.
 
+The reconnect/backoff state machine lives in [`public/ws-reconnect.js`](public/ws-reconnect.js) (loaded before `kontrol.js`, precached by the service worker) so it can be unit-tested in Node. `kontrol.js` only supplies the callbacks: `onSchedule` flips the status to `reconnecting`, `onCountdownTick` re-renders the banner, `onAttempt` calls `initWebSocket()`, and `onChange` mirrors `attempt`/`dueAt` into `state`. `scheduleReconnect()` delegates to the scheduler, `initWebSocket()` drops any pending timer via `cancelTimer()`, and both `ws.onopen` and **RETRY NOW** call `reset()` to restart the backoff from 1.5s.
+
 Uncaught script errors and unhandled promise rejections are caught by a global error boundary and surfaced in a dismissible `ERROR` banner (bottom-right), with repeated messages deduped over a 1.5s window and long messages truncated to 240 characters.
 
 ---
@@ -325,7 +328,7 @@ npm test        # full suite
 node test/validation.test.js
 ```
 
-`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect backoff and error boundary hooks.
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect wiring and error boundary hooks. Unit tests in `test/ws-reconnect.test.js` exercise the shared reconnect scheduler with a fake clock: backoff growth and the 15s cap, per-call base delays, `remainingSeconds`, countdown ticks, and the `cancelTimer` / `clearCountdown` / `cancel` / `reset` transitions.
 
 ---
 
