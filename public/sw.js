@@ -2,10 +2,11 @@
  * MASHINA KONTROL — Service Worker (PWA Offline & Cache Engine)
  */
 
-const CACHE_NAME = 'mashina-kontrol-v3.7';
+const CACHE_NAME = 'mashina-kontrol-v3.8';
 const ASSETS_TO_CACHE = [
   './index.html',
   './kontrol.css',
+  './ws-reconnect.js',
   './kontrol.js',
   './manifest.json',
   './icon-192.png',

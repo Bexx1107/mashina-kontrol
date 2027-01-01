@@ -16,6 +16,8 @@ const root = path.join(__dirname, '..');
 const css = fs.readFileSync(path.join(root, 'public', 'kontrol.css'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(root, 'public', 'kontrol.js'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');
+const reconnectLib = require(path.join(root, 'public', 'ws-reconnect.js'));
 
 function hasId(id) {
   return new RegExp(`id="${id}"`).test(html);
@@ -64,30 +66,52 @@ test('updateStatus drives LED, status pill, banner and latency text', () => {
   assert.equal(/if \(!el\.led\) return;/.test(fn[1]), false, 'updateStatus must not bail out when LED is missing');
 });
 
-test('scheduleReconnect applies capped exponential backoff and countdown', () => {
-  const fn = js.match(/function scheduleReconnect\(delay = RECONNECT_BASE_MS\)\s*\{([\s\S]*?)\n  \}/);
-  assert.ok(fn, 'missing scheduleReconnect()');
-  assert.match(js, /const RECONNECT_BASE_MS = 1500;/);
-  assert.match(js, /const RECONNECT_MAX_MS = 15000;/);
-  assert.match(fn[1], /state\.reconnectAttempt = attempt/);
-  assert.match(fn[1], /Math\.min\(/);
-  assert.match(fn[1], /RECONNECT_MAX_MS/);
-  assert.match(fn[1], /Math\.pow\(1\.5,/, 'backoff must grow geometrically');
-  assert.match(fn[1], /state\.reconnectDueAt = Date\.now\(\) \+ waitMs/);
-  assert.match(fn[1], /startReconnectCountdown\(\)/);
+test('kontrol.js delegates reconnect backoff and countdown to public/ws-reconnect.js', () => {
+  // Backoff constants live in the shared helper (unit-tested in ws-reconnect.test.js).
+  assert.equal(reconnectLib.RECONNECT_BASE_MS, 1500);
+  assert.equal(reconnectLib.RECONNECT_MAX_MS, 15000);
+
+  // The helper must load before the client engine on the page.
+  const helperTag = html.indexOf('<script src="./ws-reconnect.js"></script>');
+  const engineTag = html.indexOf('<script src="./kontrol.js');
+  assert.ok(helperTag > -1, 'index.html must load ./ws-reconnect.js');
+  assert.ok(engineTag > helperTag, 'ws-reconnect.js must load before kontrol.js');
+
+  const schedule = js.match(/function scheduleReconnect\(delay\)\s*\{([\s\S]*?)\n  \}/);
+  assert.ok(schedule, 'missing scheduleReconnect() wrapper');
+  assert.match(schedule[1], /return reconnect\.schedule\(delay\)/);
+
+  assert.match(js, /ReconnectLib\.createReconnectScheduler\(\{/);
+  assert.match(js, /onSchedule: \(\) => updateStatus\('reconnecting'\)/);
+  assert.match(js, /onCountdownTick: \(\) => renderConnectionBanner\(\)/);
+  assert.match(js, /onAttempt: \(\) => initWebSocket\(\)/);
+  assert.match(js, /state\.reconnectAttempt = snap\.attempt/);
+  assert.match(js, /state\.reconnectDueAt = snap\.dueAt/);
+  assert.match(js, /ReconnectLib\.remainingSeconds\(state\.reconnectDueAt\)/);
+
+  // The inline timer/backoff math must be gone from the client engine.
+  assert.equal(js.includes('reconnectTimer'), false, 'inline reconnectTimer must be removed');
+  assert.equal(js.includes('Math.pow(1.5,'), false, 'backoff math belongs to ws-reconnect.js');
+  assert.equal(js.includes('setInterval(renderConnectionBanner'), false, 'countdown interval belongs to ws-reconnect.js');
+
+  // The service worker must cache the new helper for offline PWA boot.
+  assert.match(sw, /'\.\/ws-reconnect\.js'/);
 });
 
 test('reconnect attempt resets only after the socket opens', () => {
   const open = js.match(/state\.ws\.onopen = \(\) => \{([\s\S]*?)\n    \};/);
   assert.ok(open, 'missing ws.onopen handler');
-  assert.match(open[1], /state\.reconnectAttempt = 0/);
-  assert.match(open[1], /clearReconnectCountdown\(\)/);
+  assert.match(open[1], /reconnect\.reset\(\)/);
+  assert.equal(/reconnect\.schedule\(/.test(open[1]), false, 'opening a socket must not schedule a retry');
 });
 
 test('RETRY NOW button triggers forceReconnect() and is wired during init', () => {
-  assert.match(js, /function forceReconnect\(\)/);
+  const fn = js.match(/function forceReconnect\(\)\s*\{([\s\S]*?)\n  \}/);
+  assert.ok(fn, 'missing forceReconnect()');
+  assert.match(fn[1], /reconnect\.reset\(\)/, 'RETRY NOW must reset the backoff scheduler');
+  assert.match(fn[1], /state\.authAttempted = false/);
+  assert.match(fn[1], /initWebSocket\(\)/);
   assert.match(js, /el\.connRetryBtn\.addEventListener\('click'/);
-  assert.match(js, /forceReconnect\(\)/);
   assert.match(js, /try \{ setupConnectionBanner\(\); \}/);
   assert.match(js, /try \{ setupErrorBoundary\(\); \}/);
 });

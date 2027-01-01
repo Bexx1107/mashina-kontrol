@@ -331,10 +331,22 @@
     }
   }
 
-  let reconnectTimer = null;
+  // The reconnect/backoff state machine lives in public/ws-reconnect.js so it
+  // can be unit-tested in Node. This scheduler owns the retry timeout, the
+  // attempt counter, the next-due timestamp and the 250ms countdown interval;
+  // state.reconnect* mirrors its snapshots for the UI renderers.
+  const ReconnectLib = window.MashinaReconnect;
 
-  const RECONNECT_BASE_MS = 1500;
-  const RECONNECT_MAX_MS = 15000;
+  const reconnect = ReconnectLib.createReconnectScheduler({
+    onSchedule: () => updateStatus('reconnecting'),
+    onCountdownTick: () => renderConnectionBanner(),
+    onAttempt: () => initWebSocket(),
+    onChange: (snap) => {
+      state.reconnectAttempt = snap.attempt;
+      state.reconnectDueAt = snap.dueAt;
+      state.reconnectCountdown = snap.countdownTimer;
+    }
+  });
 
   // User-facing copy for each connection state (indicator pill + banner).
   const CONNECTION_STATES = {
@@ -360,23 +372,6 @@
     }
   };
 
-  function clearReconnectCountdown() {
-    if (state.reconnectCountdown) {
-      clearInterval(state.reconnectCountdown);
-      state.reconnectCountdown = null;
-    }
-    state.reconnectDueAt = 0;
-  }
-
-  function startReconnectCountdown() {
-    if (state.reconnectCountdown) {
-      clearInterval(state.reconnectCountdown);
-      state.reconnectCountdown = null;
-    }
-    if (!state.reconnectDueAt) return;
-    state.reconnectCountdown = setInterval(renderConnectionBanner, 250);
-  }
-
   function renderConnectionBanner() {
     if (!el.connBanner) return;
     const cfg = CONNECTION_STATES[state.connectionState] || CONNECTION_STATES.offline;
@@ -395,7 +390,7 @@
     }
     if (el.connCountdown) {
       if (state.reconnectDueAt) {
-        const secs = Math.max(0, Math.ceil((state.reconnectDueAt - Date.now()) / 1000));
+        const secs = ReconnectLib.remainingSeconds(state.reconnectDueAt);
         el.connCountdown.textContent = `retry in ${secs}s`;
       } else {
         el.connCountdown.textContent = '';
@@ -403,32 +398,12 @@
     }
   }
 
-  function scheduleReconnect(delay = RECONNECT_BASE_MS) {
-    if (reconnectTimer) clearTimeout(reconnectTimer);
-    const attempt = state.reconnectAttempt + 1;
-    state.reconnectAttempt = attempt;
-    const waitMs = Math.min(
-      RECONNECT_MAX_MS,
-      Math.round(delay * Math.pow(1.5, Math.max(0, attempt - 1)))
-    );
-    state.reconnectDueAt = Date.now() + waitMs;
-    updateStatus('reconnecting');
-    startReconnectCountdown();
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      clearReconnectCountdown();
-      initWebSocket();
-    }, waitMs);
-    return waitMs;
+  function scheduleReconnect(delay) {
+    return reconnect.schedule(delay);
   }
 
   function forceReconnect() {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-    clearReconnectCountdown();
-    state.reconnectAttempt = 0;
+    reconnect.reset();
     state.authAttempted = false;
     if (state.ws) {
       state.ws.onopen = null;
@@ -516,10 +491,7 @@
 
   // ─── WebSocket Connection & Reconnection ────────────────────────────
   function initWebSocket() {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
+    reconnect.cancelTimer();
 
     if (state.ws) {
       if (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING) {
@@ -562,8 +534,7 @@
     }
 
     state.ws.onopen = () => {
-      state.reconnectAttempt = 0;
-      clearReconnectCountdown();
+      reconnect.reset();
       fetchHostInfo();
 
       if (isLocalHost) {
