@@ -31,6 +31,8 @@ const {
   validateMouseMovePayload,
   validateMouseClickPayload,
   validateMouseScrollPayload,
+  LOBBY_LIMITS,
+  validateClaimSlotPayload,
 } = validation;
 
 function expectOk(result, expectedValue) {
@@ -378,4 +380,90 @@ test('validateMouseScrollPayload rejects directions outside -1/0/1 and bad paylo
   expectFail(validateMouseScrollPayload({ direction: 'up' }), 'INVALID_DIRECTION');
   expectFail(validateMouseScrollPayload('up'), 'INVALID_PAYLOAD');
   expectFail(validateMouseScrollPayload(null), 'INVALID_PAYLOAD');
+});
+
+// ─── Lobby CLAIM_SLOT payloads ───────────────────────────────────────
+
+test('lobby slot limits are frozen and expose the 1..8 slot range', () => {
+  assert.equal(Object.isFrozen(LOBBY_LIMITS), true);
+  assert.equal(LOBBY_LIMITS.MIN_SLOT, 1);
+  assert.equal(LOBBY_LIMITS.MAX_SLOT, 8);
+  assert.equal(LOBBY_LIMITS.MAX_NAME_LENGTH, 16);
+});
+
+test('validateClaimSlotPayload normalizes slot, name and colour', () => {
+  expectOk(validateClaimSlotPayload({ slot: 3, name: 'Žan', color: '#AbCdEf' }), {
+    slot: 3,
+    name: 'Žan',
+    color: '#AbCdEf',
+  });
+  expectOk(validateClaimSlotPayload({ slot: '8', name: '  Bexx  ', color: ' #00f0ff ' }), {
+    slot: 8,
+    name: 'Bexx',
+    color: '#00f0ff',
+  });
+  expectOk(validateClaimSlotPayload({ slot: 3, name: 'Player', color: '#123456', extra: true }), {
+    slot: 3,
+    name: 'Player',
+    color: '#123456',
+  });
+});
+
+test('validateClaimSlotPayload keeps only the canonical output fields', () => {
+  const result = validateClaimSlotPayload({ slot: 2, name: 'Anna', color: '#FF0000', slot2: 9, type: 'CLAIM_SLOT' });
+  expectOk(result, { slot: 2, name: 'Anna', color: '#FF0000' });
+  assert.deepEqual(Object.keys(result.value).sort(), ['color', 'name', 'slot']);
+});
+
+test('validateClaimSlotPayload sanitizes names, strips markup and caps them at 16 chars', () => {
+  expectOk(validateClaimSlotPayload({ slot: 1, name: '<b>Hacker</b>' }), {
+    slot: 1,
+    name: 'bHacker/b',
+    color: '#00f0ff',
+  });
+  expectOk(validateClaimSlotPayload({ slot: 2, name: 'A&B"quote\'' }), {
+    slot: 2,
+    name: 'ABquote',
+    color: '#00f0ff',
+  });
+  const long = validateClaimSlotPayload({ slot: 4, name: 'X'.repeat(40) });
+  assert.equal(long.ok, true);
+  assert.equal(long.value.name.length, LOBBY_LIMITS.MAX_NAME_LENGTH);
+});
+
+test('validateClaimSlotPayload falls back to a default name and colour', () => {
+  expectOk(validateClaimSlotPayload({ slot: 5 }), { slot: 5, name: 'Player 5', color: '#00f0ff' });
+  expectOk(validateClaimSlotPayload({ slot: 5, name: '   ', color: 'red' }), {
+    slot: 5,
+    name: 'Player 5',
+    color: '#00f0ff',
+  });
+  expectOk(validateClaimSlotPayload({ slot: 5, color: '#GGGGGG' }, { fallbackColor: '#123456' }), {
+    slot: 5,
+    name: 'Player 5',
+    color: '#123456',
+  });
+  expectOk(validateClaimSlotPayload({ slot: 5, name: null, color: 42 }), {
+    slot: 5,
+    name: 'Player 5',
+    color: '#00f0ff',
+  });
+});
+
+test('validateClaimSlotPayload rejects out-of-range slots and non-object payloads', () => {
+  for (const slot of [0, 9, -1, 100, 'abc', null, undefined, NaN]) {
+    expectFail(validateClaimSlotPayload({ slot, name: 'Player' }), 'INVALID_SLOT');
+  }
+  expectFail(validateClaimSlotPayload({}), 'INVALID_SLOT');
+  expectFail(validateClaimSlotPayload(null), 'INVALID_PAYLOAD');
+  expectFail(validateClaimSlotPayload(undefined), 'INVALID_PAYLOAD');
+  expectFail(validateClaimSlotPayload('3'), 'INVALID_PAYLOAD');
+  expectFail(validateClaimSlotPayload([3]), 'INVALID_PAYLOAD');
+});
+
+test('validateClaimSlotPayload never mutates its input', () => {
+  const payload = { slot: 6, name: ' <i>Zoe</i> ', color: 'bad', extra: { nested: true } };
+  const snapshot = JSON.parse(JSON.stringify(payload));
+  validateClaimSlotPayload(payload, { fallbackColor: '#ABCDEF' });
+  assert.deepEqual(payload, snapshot);
 });

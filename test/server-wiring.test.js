@@ -31,6 +31,7 @@ test('daemon defines every validator it relies on', () => {
     'validateMouseMovePayload',
     'validateMouseClickPayload',
     'validateMouseScrollPayload',
+    'validateClaimSlotPayload',
   ]) {
     assert.equal(typeof validation[fn], 'function', `${fn} must be exported by server/validation.js`);
     assert.match(daemonSource, new RegExp(`${fn}\\(`), `daemon must call ${fn}()`);
@@ -68,6 +69,20 @@ test('daemon guards STICK_MOVE and MOUSE_* payloads before touching input', () =
     );
     assert.match(daemonSource, block, `${validator} must reject malformed payloads before dispatch`);
   }
+});
+
+test('daemon validates CLAIM_SLOT payloads and reports failures as CLAIM_FAILED', () => {
+  assert.match(daemonSource, /validateClaimSlotPayload\(payload,\s*\{\s*fallbackColor\s*\}\)/);
+  assert.match(
+    daemonSource,
+    /if \(!check\.ok\) \{\s*this\.send\(\{ type: 'CLAIM_FAILED', payload: \{ error: check\.error\.message \} \}\);\s*return;\s*\}/,
+    'CLAIM_SLOT failures must be sent back as CLAIM_FAILED'
+  );
+  assert.equal(
+    daemonSource.includes("replace(/[<>&\"']/g, '')"),
+    false,
+    'inline name sanitization in CLAIM_SLOT should live in server/validation.js'
+  );
 });
 
 test('daemon keeps the ALLOW_SHELL_MACROS gate wired into macro validation', () => {
