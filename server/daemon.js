@@ -21,6 +21,7 @@ const {
   validateMouseMovePayload,
   validateMouseClickPayload,
   validateMouseScrollPayload,
+  validateClaimSlotPayload,
 } = require('./validation');
 
 // ─── Process Stream Protection & Safe Logging ────────────────────────
@@ -1190,18 +1191,14 @@ class WebSocketClient {
     }
 
     if (type === 'CLAIM_SLOT') {
-      const reqSlot = parseInt(payload?.slot, 10);
-      let reqName = String(payload?.name || '').trim().replace(/[<>&"']/g, '').slice(0, 16);
-      if (!reqName) reqName = `Player ${reqSlot || 1}`;
-      let reqColor = String(payload?.color || '').trim();
-      if (!/^#[0-9a-fA-F]{6}$/.test(reqColor)) {
-        reqColor = DEFAULT_PALETTE[(reqSlot - 1) % DEFAULT_PALETTE.length] || '#00f0ff';
-      }
-
-      if (isNaN(reqSlot) || reqSlot < 1 || reqSlot > 8) {
-        this.send({ type: 'CLAIM_FAILED', payload: { error: 'Invalid slot number (1-8)' } });
+      const slotGuess = parseInt(payload?.slot, 10);
+      const fallbackColor = DEFAULT_PALETTE[(slotGuess - 1) % DEFAULT_PALETTE.length] || '#00f0ff';
+      const check = validateClaimSlotPayload(payload, { fallbackColor });
+      if (!check.ok) {
+        this.send({ type: 'CLAIM_FAILED', payload: { error: check.error.message } });
         return;
       }
+      const { slot: reqSlot, name: reqName, color: reqColor } = check.value;
 
       const target = playerSlots[reqSlot - 1];
       const isSameSession = (this.sessionId && target.sessionId === this.sessionId);
