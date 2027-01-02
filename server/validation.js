@@ -19,7 +19,7 @@
  *      INVALID_TEXT, EMPTY_TEXT, TEXT_TOO_LONG, INVALID_COMMAND,
  *      EMPTY_COMMAND, COMMAND_TOO_LONG, UNSAFE_COMMAND, SHELL_DISABLED,
  *      INVALID_STICK, INVALID_AXIS, INVALID_DELTA, INVALID_BUTTON,
- *      INVALID_DIRECTION
+ *      INVALID_DIRECTION, INVALID_SLOT
  */
 
 const MACRO_LIMITS = Object.freeze({
@@ -42,6 +42,18 @@ const INPUT_LIMITS = Object.freeze({
 
 const STICK_IDS = Object.freeze(['LEFT', 'RIGHT']);
 const SCROLL_DIRECTIONS = Object.freeze([-1, 0, 1]);
+
+// Lobby slot limits. The lobby exposes 8 player slots, each with a display
+// name capped at 16 characters.
+const LOBBY_LIMITS = Object.freeze({
+  MIN_SLOT: 1,
+  MAX_SLOT: 8,
+  MAX_NAME_LENGTH: 16,
+});
+
+// Characters stripped from a player display name before broadcast.
+const NAME_STRIP_RE = /[<>&"']/g;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 // Named keys are ASCII identifiers: A, BTN_A, NUM_0, F13, MEDIA_VOL_UP ...
 const NAMED_KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -349,10 +361,48 @@ function validateMouseScrollPayload(payload) {
   return ok({ direction });
 }
 
+/**
+ * Validate and normalize a CLAIM_SLOT payload.
+ *
+ * `slot` must parse to an integer between 1 and 8 (inclusive). `name` is
+ * sanitized (markup characters stripped, trimmed) and capped at 16 characters,
+ * falling back to `Player <slot>` when nothing usable remains. `color` must be
+ * a `#RRGGBB` hex colour, otherwise the caller-supplied `fallbackColor` is used.
+ *
+ * @param {*} payload
+ * @param {{fallbackColor?: string}} options
+ */
+function validateClaimSlotPayload(payload, options = {}) {
+  if (!isPlainObject(payload)) {
+    return fail('INVALID_PAYLOAD', 'Slot payload must be an object');
+  }
+  const slot = parseInt(payload.slot, 10);
+  if (!Number.isInteger(slot) || slot < LOBBY_LIMITS.MIN_SLOT || slot > LOBBY_LIMITS.MAX_SLOT) {
+    return fail(
+      'INVALID_SLOT',
+      `Invalid slot number (${LOBBY_LIMITS.MIN_SLOT}-${LOBBY_LIMITS.MAX_SLOT})`
+    );
+  }
+
+  let name = typeof payload.name === 'string' ? payload.name : '';
+  name = name.trim().replace(NAME_STRIP_RE, '').slice(0, LOBBY_LIMITS.MAX_NAME_LENGTH);
+  if (name.length === 0) name = `Player ${slot}`;
+
+  const rawColor = typeof payload.color === 'string' ? payload.color.trim() : '';
+  const fallbackColor =
+    typeof options.fallbackColor === 'string' && HEX_COLOR_RE.test(options.fallbackColor)
+      ? options.fallbackColor
+      : '#00f0ff';
+  const color = HEX_COLOR_RE.test(rawColor) ? rawColor : fallbackColor;
+
+  return ok({ slot, name, color });
+}
+
 module.exports = {
   MACRO_LIMITS,
   MACRO_ACTIONS,
   INPUT_LIMITS,
+  LOBBY_LIMITS,
   STICK_IDS,
   SCROLL_DIRECTIONS,
   isPrintableAsciiChar,
@@ -369,4 +419,5 @@ module.exports = {
   validateMouseMovePayload,
   validateMouseClickPayload,
   validateMouseScrollPayload,
+  validateClaimSlotPayload,
 };
