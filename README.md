@@ -225,7 +225,7 @@ Output binaries are generated in the `dist/` directory.
 | Path | Responsibility |
 | --- | --- |
 | `server/daemon.js` | The whole host engine in one file: HTTP server, static PWA hosting, RFC 6455 WebSocket upgrade, PIN authentication, 8-player lobby, telemetry broadcast and platform input dispatch |
-| `server/validation.js` | Pure, dependency-free payload validators (`validateMacroPayload`, `validateKeySpec`, `validateTextPayload`, `validateShellCommand`) |
+| `server/validation.js` | Pure, dependency-free payload validators (`validateMacroPayload`, `validateKeySpec`, `validateTextPayload`, `validateShellCommand`, `validateClaimSlotPayload`, …) |
 | `server/src/KontrolWinInput.cs` | Win32 `SendInput` + ViGEmBus bridge, compiled to `server/bin/kontrol-wininput.exe` |
 | `server/src/KontrolMacInput.c` | CoreGraphics / ApplicationServices bridge, compiled to `server/bin/kontrol-macinput` on macOS |
 | `server/src/KontrolLauncher.cs` | Windows native launcher shim source (kept out of the packaged app) |
@@ -251,7 +251,7 @@ Every client connects to the same port as the HTTP server (`ws://<host>:3480`) a
 | Client → Daemon | Payload | Notes |
 | --- | --- | --- |
 | `AUTH` | `{ pin }` | Pairing PIN from `.pin` / `KONTROL_PIN` |
-| `CLAIM_SLOT` / `RELEASE_SLOT` | `{ slot, name, color }` | Slot 1–8; disconnected slots stay in `reconnecting` for an 8s grace period |
+| `CLAIM_SLOT` / `RELEASE_SLOT` | `{ slot, name, color }` | Slot 1–8, name sanitized to ≤ 16 chars, `#RRGGBB` colour; disconnected slots stay in `reconnecting` for an 8s grace period |
 | `BTN_DOWN` / `BTN_UP` / `BTN_TAP` | `{ key }` | Validated key spec; drives the virtual pad on Windows or falls back to scan-code injection |
 | `STICK_MOVE` | `{ stick, x, y }` | Analog thumbstick (`LEFT`/`RIGHT`, axes clamped to `[-1, 1]`) |
 | `TYPE_TEXT` | `{ text }` | ≤ 4096 chars, control characters rejected |
@@ -306,7 +306,7 @@ Uncaught script errors and unhandled promise rejections are caught by a global e
 
 ## 🛡️ Input Validation & Tests
 
-Every control message that reaches the daemon passes through the shared helpers in [`server/validation.js`](server/validation.js) before anything is sent to the OS input engine. The helpers are pure, dependency-free and never throw — each returns `{ ok, value, error }` where `error` carries a stable `code` (`INVALID_KEY`, `EMPTY_TEXT`, `UNSAFE_COMMAND`, `SHELL_DISABLED`, `INVALID_STICK`, `INVALID_AXIS`, `INVALID_DELTA`, `INVALID_BUTTON`, `INVALID_DIRECTION`, …).
+Every control message that reaches the daemon passes through the shared helpers in [`server/validation.js`](server/validation.js) before anything is sent to the OS input engine. The helpers are pure, dependency-free and never throw — each returns `{ ok, value, error }` where `error` carries a stable `code` (`INVALID_KEY`, `EMPTY_TEXT`, `UNSAFE_COMMAND`, `SHELL_DISABLED`, `INVALID_STICK`, `INVALID_AXIS`, `INVALID_DELTA`, `INVALID_BUTTON`, `INVALID_DIRECTION`, `INVALID_SLOT`, …).
 
 | Validator | Used by | What it enforces |
 | --- | --- | --- |
@@ -318,8 +318,9 @@ Every control message that reaches the daemon passes through the shared helpers 
 | `validateMouseMovePayload` | `MOUSE_MOVE` | Finite `dx`/`dy` deltas clamped to the int16 range (`±32767`) of the binary trackpad frame |
 | `validateMouseClickPayload` | `MOUSE_CLICK` | Button defaults to `1`, must be an integer between 1 and 5 |
 | `validateMouseScrollPayload` | `MOUSE_SCROLL` | Direction defaults to `0` and must be `-1`, `0` or `1` |
+| `validateClaimSlotPayload` | `CLAIM_SLOT` | Slot must be an integer `1`–`8`; display name is stripped of markup characters, trimmed and capped at 16 chars (defaults to `Player <slot>`); colour must be `#RRGGBB` or falls back to the slot's palette colour |
 
-Rejected payloads are logged as `[WS <id>] Rejected <TYPE> payload (<code>): <message>` and dropped instead of reaching the keyboard or shell.
+Rejected payloads are logged as `[WS <id>] Rejected <TYPE> payload (<code>): <message>` and dropped instead of reaching the keyboard or shell. `CLAIM_SLOT` failures are answered with a `CLAIM_FAILED` frame carrying the validator message.
 
 ### 🧪 Running the Tests
 
@@ -332,7 +333,7 @@ npm test        # full suite
 node test/validation.test.js
 ```
 
-`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect wiring and error boundary hooks. `test/validation.test.js` covers the macro, text and key validators together with the analog-stick and pointer payload validators, and `test/server-wiring.test.js` statically asserts that `server/daemon.js` runs every control message through those helpers. Unit tests in `test/ws-reconnect.test.js` exercise the shared reconnect scheduler with a fake clock: backoff growth and the 15s cap, per-call base delays, `remainingSeconds`, countdown ticks, and the `cancelTimer` / `clearCountdown` / `cancel` / `reset` transitions.
+`test/test-loop.js` discovers every `test/*.test.js` file, so new test modules are picked up automatically. The suite also includes static UI contract tests (`test/ui-styles.test.js`) that verify CSS token definitions, palette/HTML/JS theme parity and the 44px mobile touch-target rules, plus `test/connection-state.test.js` covering the connection-state indicator, reconnect wiring and error boundary hooks. `test/validation.test.js` covers the macro, text and key validators together with the analog-stick, pointer and lobby `CLAIM_SLOT` payload validators, and `test/server-wiring.test.js` statically asserts that `server/daemon.js` runs every control message through those helpers. Unit tests in `test/ws-reconnect.test.js` exercise the shared reconnect scheduler with a fake clock: backoff growth and the 15s cap, per-call base delays, `remainingSeconds`, countdown ticks, and the `cancelTimer` / `clearCountdown` / `cancel` / `reset` transitions.
 
 ---
 
